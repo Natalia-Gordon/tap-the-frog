@@ -1,0 +1,191 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!113 &1
+EditorUserBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_BuildPackageList: []
+  m_SelectedStandaloneTarget: 19
+  m_SelectedWiiUBuildPartition: 0
+  m_SelectedWiiUBuildType: 0
+  m_SelectedXboxOnePlatform: 0
+  m_XboxOneStreamingInstallLaunchChunkRange: 0
+  m_SelectedWSAUWPBuildType: 0
+  m_SelectedWSAArchitecture: 0
+  m_SelectedWSAMinUWPSDKVersion: 
+  m_SelectedWSAMinPlatformVersion: 10.0.10240.0
+  m_SelectedWSATargetSDKVersion: 
+  m_SelectedWSAUWPBuildConfiguration: 0
+  m_SelectedWSAGenerateSubtool: 0
+  m_SelectedWSAHolographicRemoting: 0
+  m_BuildLocation: Builds
+  m_SelectedCompressionMethod: 0
+  activeBuildTarget: Android
+  m_ExportAsGoogleAndroidProject: 0
+  m_AndroidCreateSymbols: 0
+  m_AndroidBuildSystem: 1
+  m_AndroidBuildAppBundle: 1
+  m_AndroidUseMinSynchronousTextureCompression: 0
+  m_MobileTextureSubtarget: 0
+  m_AndroidETC2Fallback: 0
+  m_ActiveBuildTargetChanged: 0
+  m_SelectedBuildTool: 0
+  m_SelectedOSXBuildTarget: -1
+  m_SelectedWindowsBuildTarget: -1
+  m_SelectedLinuxHeadlessBuildTarget: -1
+  m_SelectedAndroidBuildTarget: 0
+  m_SelectediOSBuildTarget: 0
+  m_SelectedtvOSBuildTarget: 0
+  m_SelectedVisionOSBuildTarget: 0
+  m_SelectedWebGLBuildTarget: -1
+  m_SelectedEmbeddedLinuxBuildTarget: -1
+  m_SelectedQNXBuildTarget: -1
+  m_SelectedKeplerBuildTarget: -1
+  m_SelectedPS4BuildTarget: 0
+  m_SelectedPS5BuildTarget: 0
+  m_SelectedXboxOneBuildTarget: 0
+  m_SelectedSwitchBuildTarget: 0
+  m_SelectedGameCoreScarlettBuildTarget: 0
+  m_SelectedGameCoreXboxOneBuildTarget: 0
+  m_Architecture: 0
+  m_DedicatedServerArchitecture: 0
+  m_IL2CPPCodeGeneration: 0
+  m_WindowsDevicePortalAddress: localhost:50080
+  m_WindowsDevicePortalUsername: 
+  m_WindowsDevicePortalPassword: 
+  m_WindowsDevicePortalCertificatePath: 
+  m_WindowsDevicePortalCertificatePassword: 
+  m_SelectedXcodeBuildConfig: 0
+  m_SymlinkSources: 0
+  m_SymlinkTrampoline: 0
+  m_iOSXcodeBuildConfig: 0
+  m_tvOSXcodeBuildConfig: 0
+  m_VisionOSXcodeBuildConfig: 0
+  m_CreateSolution: 0
+  m_CreateSolutionWithUnityAsALibrary: 0
+  m_RemoteDeviceInfo: 0
+  m_RemoteDeviceAddress: 
+  m_RemoteDeviceUsername: 
+  m_RemoteDeviceExports: 
+  m_RemoteDevicePassword: 
+  m_SelectedPlatform: 13
+  m_SelectedSubPlatform: 0
+  m_OverrideMaxTextureSize: 0
+  m_OverrideTextureCompression: 0
+  m_AndroidDebugMinification: 0
+  m_AndroidReleaseMinification: 0
+  m_AndroidUseAPKExpansionFiles: 0
+  m_AndroidBuildSubtarget: 0
+  m_AndroidETC2Fallback: 0
+  m_Development: 1
+  m_ConnectProfiler: 0
+  m_BuildWithDeepProfilingSupport: 0
+  m_AllowDebugging: 1
+  m_WaitForManagedDebugger: 0
+  m_ManagedDebuggerFixedPort: 0
+  m_ExplicitNullChecks: 0
+  m_ExplicitDivideByZeroChecks: 0
+  m_ExplicitArrayBoundsChecks: 0
+  m_CompressWithPsArc: 0
+  m_EnableHeadlessMode: 0
+  m_BuildScriptsOnly: 0
+  m_ForceOptimizeScriptCompilation: 0
+  m_InstallIntoBuildsFolder: 0
+  m_MovePackageToDisc: 0
+  m_StreamingInstallLaunchRange: 0
+  m_NeedSubmissionMaterials: 0
+  m_CompressFilesInPackage: 1
+  m_ActiveBuildTargetGroup: 13
+  m_SelectedStandaloneTarget: 19
+  m_SelectedMetroBuildTarget: -1
+  m_SelectedWSAUWPBuildType: 0
+  m_SelectedWSAArchitecture: 0
+  m_SelectedWSAMinUWPSDKVersion: 
+  m_SelectedWSAMinPlatformVersion: 10.0.10240.0
+  m_SelectedWSATargetSDKVersion: 
+  m_SelectedWSAUWPBuildConfiguration: 0
+  m_SelectedWSAGenerateSubtool: 0
+  m_SelectedWSAHolographicRemoting: 0
+  m_SelectedXboxOneBuildTarget: 0
+  m_SelectedXboxOnePlatform: 0
+  m_XboxOneStreamingInstallLaunchChunkRange: 0
+  m_SelectedWiiUBuildPartition: 0
+  m_SelectedWiiUBuildType: 0
+  m_SelectedPS4BuildTarget: 0
+  m_SelectedPS5BuildTarget: 0
+  m_SelectedSwitchBuildTarget: 0
+  m_SelectedGameCoreScarlettBuildTarget: 0
+  m_SelectedGameCoreXboxOneBuildTarget: 0
+  m_SelectediOSBuildTarget: 0
+  m_SelectedtvOSBuildTarget: 0
+  m_SelectedVisionOSBuildTarget: 0
+  m_SelectedWebGLBuildTarget: -1
+  m_SelectedEmbeddedLinuxBuildTarget: -1
+  m_SelectedQNXBuildTarget: -1
+  m_SelectedKeplerBuildTarget: -1
+  m_BuildPackageList: []
+  m_BuildLocation: Builds
+  m_SelectedCompressionMethod: 0
+  m_ActiveBuildTarget: Android
+  m_ExportAsGoogleAndroidProject: 0
+  m_AndroidCreateSymbols: 0
+  m_AndroidBuildSystem: 1
+  m_AndroidBuildAppBundle: 1
+  m_AndroidUseMinSynchronousTextureCompression: 0
+  m_MobileTextureSubtarget: 0
+  m_AndroidETC2Fallback: 0
+  m_ActiveBuildTargetChanged: 0
+  m_SelectedBuildTool: 0
+  m_SelectedOSXBuildTarget: -1
+  m_SelectedWindowsBuildTarget: -1
+  m_SelectedLinuxHeadlessBuildTarget: -1
+  m_Architecture: 0
+  m_DedicatedServerArchitecture: 0
+  m_IL2CPPCodeGeneration: 0
+  m_WindowsDevicePortalAddress: localhost:50080
+  m_WindowsDevicePortalUsername: 
+  m_WindowsDevicePortalPassword: 
+  m_WindowsDevicePortalCertificatePath: 
+  m_WindowsDevicePortalCertificatePassword: 
+  m_SelectedXcodeBuildConfig: 0
+  m_SymlinkSources: 0
+  m_SymlinkTrampoline: 0
+  m_iOSXcodeBuildConfig: 0
+  m_tvOSXcodeBuildConfig: 0
+  m_VisionOSXcodeBuildConfig: 0
+  m_CreateSolution: 0
+  m_CreateSolutionWithUnityAsALibrary: 0
+  m_RemoteDeviceInfo: 0
+  m_RemoteDeviceAddress: 
+  m_RemoteDeviceUsername: 
+  m_RemoteDeviceExports: 
+  m_RemoteDevicePassword: 
+  m_SelectedPlatform: 13
+  m_SelectedSubPlatform: 0
+  m_OverrideMaxTextureSize: 0
+  m_OverrideTextureCompression: 0
+  m_AndroidDebugMinification: 0
+  m_AndroidReleaseMinification: 0
+  m_AndroidUseAPKExpansionFiles: 0
+  m_AndroidBuildSubtarget: 0
+  m_Development: 1
+  m_ConnectProfiler: 0
+  m_BuildWithDeepProfilingSupport: 0
+  m_AllowDebugging: 1
+  m_WaitForManagedDebugger: 0
+  m_ManagedDebuggerFixedPort: 0
+  m_ExplicitNullChecks: 0
+  m_ExplicitDivideByZeroChecks: 0
+  m_ExplicitArrayBoundsChecks: 0
+  m_CompressWithPsArc: 0
+  m_EnableHeadlessMode: 0
+  m_BuildScriptsOnly: 0
+  m_ForceOptimizeScriptCompilation: 0
+  m_InstallIntoBuildsFolder: 0
+  m_MovePackageToDisc: 0
+  m_StreamingInstallLaunchRange: 0
+  m_NeedSubmissionMaterials: 0
+  m_CompressFilesInPackage: 1
+  m_ActiveBuildTargetGroup: 13
+  m_SelectedMetroBuildTarget: -1
+  m_EnableCodeCoverage: 0
