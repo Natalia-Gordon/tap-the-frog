@@ -13,6 +13,7 @@ namespace TapTheFrog.UI
         Text _trophyBadge;
         GameObject _settingsRoot;
         GameObject _dailyRoot;
+        GameObject _achievementsRoot;
 
         void Start()
         {
@@ -59,7 +60,7 @@ namespace TapTheFrog.UI
             var sil = UiFactory.Box(parent, name, pos, size, Color.clear);
             var img = sil.GetComponent<Image>();
             img.sprite = useSide ? UiFactory.FrogSideSprite() : UiFactory.FrogSprite();
-            img.color = new Color(1f, 0.7f, 0.3f, alpha);
+            img.color = new Color(UiFactory.Salmon.r, UiFactory.Salmon.g, UiFactory.Salmon.b, alpha * 0.85f);
             img.preserveAspect = true;
             img.raycastTarget = false;
             sil.localEulerAngles = new Vector3(0, 0, zRot);
@@ -79,12 +80,27 @@ namespace TapTheFrog.UI
                 UiFactory.Box(clocks, "Label", new Vector2(30, 0), new Vector2(120, 54), Color.clear),
                 "ClocksText", "× 15", 36, Color.white);
 
-            // Title — TAP THE (orange) / FROG (green)
-            var titleRoot = UiFactory.Box(parent, "Title", new Vector2(0, 390), new Vector2(780, 150), Color.clear);
-            UiFactory.Text(UiFactory.Box(titleRoot, "TapThe", new Vector2(0, 42), new Vector2(520, 50), Color.clear),
-                "TapTheText", "TAP THE", 42, UiFactory.TitleOrange, TextAnchor.MiddleCenter, true);
-            UiFactory.Text(UiFactory.Box(titleRoot, "FrogWord", new Vector2(0, -28), new Vector2(620, 90), Color.clear),
-                "FrogText", "FROG", 86, UiFactory.TitleGreen, TextAnchor.MiddleCenter, true);
+            // Title — big animated cartoon header for kids
+            var titleRoot = UiFactory.Box(parent, "Title", new Vector2(0, 400), new Vector2(980, 200), Color.clear);
+            UiFactory.Text(
+                UiFactory.Box(titleRoot, "TapThe", new Vector2(0, 58), new Vector2(720, 70), Color.clear),
+                "TapTheText", "TAP THE", 64, UiFactory.Salmon, TextAnchor.MiddleCenter, true, true);
+            var frog = UiFactory.Text(
+                UiFactory.Box(titleRoot, "FrogWord", new Vector2(0, -42), new Vector2(860, 120), Color.clear),
+                "FrogText", "FROG", 120, UiFactory.SkyBlue, TextAnchor.MiddleCenter, true, true);
+
+            var bob = titleRoot.gameObject.AddComponent<UiBobPulse>();
+            bob.bobPixels = 12f;
+            bob.bobSpeed = 2.2f;
+            bob.pulseAmount = 0.04f;
+            bob.wobbleDegrees = 1.8f;
+
+            var frogBob = frog.rectTransform.parent.gameObject.AddComponent<UiBobPulse>();
+            frogBob.bobPixels = 6f;
+            frogBob.bobSpeed = 2.8f;
+            frogBob.pulseAmount = 0.07f;
+            frogBob.wobbleDegrees = 3.2f;
+            frogBob.pulseSpeed = 3.4f;
 
             // Stars chip — top right
             var stars = UiFactory.GlossyChip(parent, "Stars", new Vector2(1, 1), new Vector2(-110, -28),
@@ -115,7 +131,7 @@ namespace TapTheFrog.UI
             var arrow = UiFactory.Box(hintBox, "Arrow", new Vector2(70, -28), new Vector2(200, 90), Color.clear);
             var aImg = arrow.GetComponent<Image>();
             aImg.sprite = UiFactory.HintArrowSprite;
-            aImg.color = new Color(0.28f, 0.14f, 0.06f, 1f);
+            aImg.color = UiFactory.Ink;
             aImg.preserveAspect = true;
             aImg.raycastTarget = false;
 
@@ -133,31 +149,20 @@ namespace TapTheFrog.UI
 
         void BuildBottomBar(Transform parent)
         {
-            // Trophy — bottom left
-            var trophy = UiFactory.GlossyIconButton(parent, "Trophy", new Vector2(0, 0), new Vector2(36, 36),
-                new Vector2(108, 108), UiFactory.TrophyIconSprite, Color.white);
-            var badge = UiFactory.Box(trophy.transform, "Badge", new Vector2(42, 42), new Vector2(40, 40),
-                Color.clear);
-            var badgeImg = badge.GetComponent<Image>();
-            badgeImg.sprite = UiFactory.CircleSprite(UiFactory.CloseBlue, 64);
-            badgeImg.color = Color.white;
-            badgeImg.preserveAspect = true;
-            _trophyBadge = UiFactory.Text(badge, "BadgeText", "3", 22, Color.white);
-
-            // Settings — bottom right
+            // Settings — bottom right (lime kids button, not brown)
             var settings = UiFactory.GlossyIconButton(parent, "Settings", new Vector2(1, 0), new Vector2(-36, 36),
-                new Vector2(108, 108), UiFactory.GearIconSprite, Color.white);
+                new Vector2(118, 118), UiFactory.GearIconSprite, Color.white, UiFactory.KidsButtonAlt);
             settings.onClick.AddListener(() => ShowSettings(parent));
 
-            // Rank — bottom center, clear of CTA/arrow
-            var rankRoot = UiFactory.Box(parent, "RankRoot", new Vector2(0, -390), new Vector2(820, 120),
+            // Rank — bottom center
+            var rankRoot = UiFactory.Box(parent, "RankRoot", new Vector2(0, -390), new Vector2(640, 120),
                 Color.clear);
 
-            var barShadow = UiFactory.Box(rankRoot, "RankShadow", new Vector2(0, -22), new Vector2(760, 52),
+            var barShadow = UiFactory.Box(rankRoot, "RankShadow", new Vector2(0, -22), new Vector2(600, 52),
                 new Color(0, 0, 0, 0.28f), true);
-            var barBg = UiFactory.Box(rankRoot, "RankBg", new Vector2(0, -16), new Vector2(740, 46),
+            var barBg = UiFactory.Box(rankRoot, "RankBg", new Vector2(0, -16), new Vector2(580, 46),
                 UiFactory.ChipBrownDark, true);
-            BoxInsetHighlight(barBg, 740, 46);
+            BoxInsetHighlight(barBg, 580, 46);
 
             var fillGo = new GameObject("Fill", typeof(RectTransform));
             fillGo.transform.SetParent(barBg, false);
@@ -169,12 +174,19 @@ namespace TapTheFrog.UI
             _rankFill = fillGo.AddComponent<Image>();
             _rankFill.sprite = UiFactory.RoundedSprite;
             _rankFill.type = Image.Type.Sliced;
-            _rankFill.color = new Color(1f, 0.58f, 0.12f);
+            _rankFill.color = UiFactory.RankFill;
 
-            // Rank title drawn last so it never sits behind the bar
             _rankText = UiFactory.Text(
-                UiFactory.Box(rankRoot, "RankLabel", new Vector2(0, 42), new Vector2(700, 44), Color.clear),
-                "RankText", "Rank 0", 32, UiFactory.RankGold, TextAnchor.MiddleCenter, true);
+                UiFactory.Box(rankRoot, "RankLabel", new Vector2(0, 48), new Vector2(620, 56), Color.clear),
+                "RankText", "Rank 0", 40, UiFactory.RankGold, TextAnchor.MiddleCenter, true, true);
+
+            // Trophy — bottom-left lime kids button
+            var trophy = UiFactory.GlossyIconButton(parent, "Trophy", new Vector2(0, 0), new Vector2(40, 40),
+                new Vector2(124, 124), UiFactory.TrophyIconSprite, Color.white, UiFactory.KidsButton);
+            var badge = UiFactory.NotificationBadge(trophy.transform, "Badge", new Vector2(50, 50),
+                new Vector2(46, 46), "3");
+            _trophyBadge = badge.Find("BadgeText")?.GetComponent<Text>();
+            trophy.onClick.AddListener(() => ShowAchievements(parent));
         }
 
         static void BoxInsetHighlight(RectTransform parent, float w, float h)
@@ -199,7 +211,59 @@ namespace TapTheFrog.UI
             }
 
             if (_trophyBadge != null)
-                _trophyBadge.text = Mathf.Max(1, s.Progress.UnclaimedAchievementCount()).ToString();
+            {
+                var count = Mathf.Max(1, s.Progress.UnclaimedAchievementCount());
+                UiFactory.SetText(_trophyBadge, count.ToString());
+            }
+        }
+
+        void ShowAchievements(Transform parent)
+        {
+            if (_achievementsRoot != null)
+            {
+                Destroy(_achievementsRoot);
+                _achievementsRoot = null;
+                return;
+            }
+
+            _achievementsRoot = new GameObject("Achievements");
+            _achievementsRoot.transform.SetParent(parent, false);
+            var overlay = UiFactory.Panel(_achievementsRoot.transform, "Dim", new Color(0, 0, 0, 0.5f));
+            var modal = UiFactory.Box(overlay, "Modal", Vector2.zero, new Vector2(720, 480),
+                UiFactory.WarmChip, true);
+
+            UiFactory.Text(UiFactory.Box(modal, "Title", new Vector2(0, 180), new Vector2(500, 60), Color.clear),
+                "TitleText", "Achievements", 44, UiFactory.TrophyGold, TextAnchor.MiddleCenter, true);
+
+            var list = GameServices.Instance.Progress.ListAchievements();
+            if (list.Count == 0)
+            {
+                UiFactory.Text(UiFactory.Box(modal, "Empty", new Vector2(0, 40), new Vector2(560, 80), Color.clear),
+                    "EmptyText", "Win stars to unlock trophies!", 30, Color.white);
+            }
+            else
+            {
+                for (var i = 0; i < list.Count; i++)
+                {
+                    var row = UiFactory.Box(modal, "A" + i, new Vector2(0, 80 - i * 70), new Vector2(560, 58),
+                        UiFactory.ChipBrownDark, true);
+                    var icon = UiFactory.Box(row, "Icon", new Vector2(-220, 0), new Vector2(44, 44), Color.clear);
+                    var img = icon.GetComponent<Image>();
+                    img.sprite = UiFactory.TrophyIconSprite;
+                    img.color = Color.white;
+                    img.preserveAspect = true;
+                    UiFactory.Text(UiFactory.Box(row, "Label", new Vector2(30, 0), new Vector2(420, 50), Color.clear),
+                        "L", list[i], 28, Color.white, TextAnchor.MiddleLeft);
+                }
+            }
+
+            var close = UiFactory.Button(modal, "Close", new Vector2(0, -180), new Vector2(220, 70),
+                UiFactory.BadgeBlue, "Close", 32);
+            close.onClick.AddListener(() =>
+            {
+                Destroy(_achievementsRoot);
+                _achievementsRoot = null;
+            });
         }
 
         void ShowDailyBonus(Transform parent)
@@ -212,11 +276,11 @@ namespace TapTheFrog.UI
             var overlay = UiFactory.Panel(_dailyRoot.transform, "Dim", new Color(0, 0, 0, 0.45f));
 
             var modal = UiFactory.Box(overlay, "Modal", Vector2.zero, new Vector2(720, 520),
-                new Color(1f, 0.72f, 0.25f), true);
+                UiFactory.Cream, true);
             UiFactory.Text(UiFactory.Box(modal, "Header", new Vector2(0, 180), new Vector2(640, 100), Color.clear),
                 "HeaderText",
                 "Play the game every day and increase your daily Clocks bonus!",
-                28, new Color(1f, 0.95f, 0.35f));
+                28, UiFactory.Charcoal);
 
             var frog = UiFactory.Box(modal, "Frog", new Vector2(0, 20), new Vector2(180, 180), Color.clear);
             var existing = frog.GetComponent<Image>();
@@ -258,7 +322,7 @@ namespace TapTheFrog.UI
 
             var muteLabel = GameServices.Instance.Audio.Muted ? "Unmute" : "Mute";
             var mute = UiFactory.Button(modal, "Mute", new Vector2(0, 20), new Vector2(280, 80),
-                new Color(0.7f, 0.45f, 0.2f), muteLabel, 34);
+                UiFactory.SkyBlue, muteLabel, 34);
             mute.onClick.AddListener(() =>
             {
                 GameServices.Instance.Audio.Muted = !GameServices.Instance.Audio.Muted;

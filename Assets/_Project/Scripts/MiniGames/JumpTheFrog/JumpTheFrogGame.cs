@@ -99,12 +99,12 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             _canvas = UiFactory.CreateCanvas("JumpCanvas");
             _canvas.transform.SetParent(transform, false);
 
-            // Background layers
-            UiFactory.Panel(_canvas.transform, "Sky", new Color(0.55f, 0.82f, 0.95f));
+            // Background layers — frog palette pond scene
+            UiFactory.Panel(_canvas.transform, "Sky", UiFactory.Cream);
             UiFactory.Box(_canvas.transform, "Hills", new Vector2(0, -80), new Vector2(2200, 500),
-                new Color(0.95f, 0.78f, 0.25f));
+                UiFactory.SoftPeach);
             UiFactory.Box(_canvas.transform, "Water", new Vector2(0, -280), new Vector2(2200, 420),
-                new Color(0.2f, 0.55f, 0.95f));
+                UiFactory.SkyBlue);
 
             _world = UiFactory.Box(_canvas.transform, "World", new Vector2(0, -120), new Vector2(1600, 300),
                 Color.clear);
@@ -113,7 +113,7 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             for (var i = 0; i < PadCount; i++)
             {
                 var pad = UiFactory.Box(_world, $"Pad{i}", new Vector2((i - 1) * PadSpacing, -40),
-                    new Vector2(110, 50), new Color(0.2f, 0.7f, 0.25f));
+                    new Vector2(110, 50), UiFactory.Lime);
                 _pads[i] = pad.GetComponent<Image>();
             }
 
@@ -125,7 +125,7 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
 
             // HUD
             var timerBox = UiFactory.Box(_canvas.transform, "Timer", Vector2.zero, new Vector2(180, 60),
-                new Color(0.15f, 0.15f, 0.2f, 0.85f));
+                new Color(UiFactory.Charcoal.r, UiFactory.Charcoal.g, UiFactory.Charcoal.b, 0.9f));
             UiFactory.AnchorCorner(timerBox, new Vector2(0, 1), new Vector2(24, -20), new Vector2(180, 60));
             _timerText = UiFactory.Text(timerBox, "TimerText", "0.00", 34, Color.white);
 
@@ -137,7 +137,7 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             {
                 var s = UiFactory.Box(starsRow, $"S{i}", new Vector2(i * 42 - 84, 0), new Vector2(36, 36),
                     Color.clear);
-                var t = UiFactory.Text(s, "T", "*", 28, new Color(0.55f, 0.55f, 0.55f));
+                var t = UiFactory.Text(s, "T", "*", 28, UiFactory.Silver);
                 _starSlots[i] = s.GetComponent<Image>();
                 _starSlots[i].color = Color.clear;
                 // keep text reference via child
@@ -145,13 +145,13 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             }
 
             var help = UiFactory.Button(_canvas.transform, "Help", Vector2.zero, new Vector2(64, 64),
-                new Color(0.15f, 0.15f, 0.2f, 0.9f), "?", 34);
+                UiFactory.Charcoal, "?", 34);
             UiFactory.AnchorCorner(help.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(-100, -20),
                 new Vector2(64, 64));
             help.onClick.AddListener(ShowHelp);
 
             var pause = UiFactory.Button(_canvas.transform, "Pause", Vector2.zero, new Vector2(64, 64),
-                new Color(0.15f, 0.15f, 0.2f, 0.9f), "||", 28);
+                UiFactory.Charcoal, "||", 28);
             UiFactory.AnchorCorner(pause.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(-28, -20),
                 new Vector2(64, 64));
             pause.onClick.AddListener(() =>
@@ -162,21 +162,21 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             });
 
             var jump1 = UiFactory.Button(_canvas.transform, "Jump1", Vector2.zero, new Vector2(220, 120),
-                new Color(1f, 0.85f, 0.2f), "o -> o", 36);
+                UiFactory.SoftPeach, "o -> o", 36);
             UiFactory.AnchorCorner(jump1.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(40, 40),
                 new Vector2(220, 120));
             var j1Label = jump1.GetComponentInChildren<Text>();
             if (j1Label != null)
-                j1Label.color = new Color(0.85f, 0.4f, 0.1f);
+                j1Label.color = UiFactory.Charcoal;
             jump1.onClick.AddListener(() => TryJump(1));
 
             var jump2 = UiFactory.Button(_canvas.transform, "Jump2", Vector2.zero, new Vector2(220, 120),
-                new Color(1f, 0.85f, 0.2f), "o => o", 36);
+                UiFactory.SkyBlue, "o => o", 36);
             UiFactory.AnchorCorner(jump2.GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(-40, 40),
                 new Vector2(220, 120));
             var j2Label = jump2.GetComponentInChildren<Text>();
             if (j2Label != null)
-                j2Label.color = new Color(0.85f, 0.4f, 0.1f);
+                j2Label.color = Color.white;
             jump2.onClick.AddListener(() => TryJump(2));
         }
 
@@ -246,7 +246,7 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             {
                 var glyph = _starSlots[i].transform.Find("StarGlyph")?.GetComponent<Text>();
                 if (glyph != null)
-                    glyph.color = i < stars ? new Color(1f, 0.85f, 0.15f) : new Color(0.55f, 0.55f, 0.55f);
+                    glyph.color = i < stars ? UiFactory.TrophyGold : UiFactory.Silver;
             }
         }
 
@@ -266,13 +266,13 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             _pauseRoot.transform.SetParent(_canvas.transform, false);
             var dim = UiFactory.Panel(_pauseRoot.transform, "Dim", new Color(0, 0, 0, 0.55f));
             var modal = UiFactory.Box(dim, "Modal", Vector2.zero, new Vector2(700, 360),
-                new Color(0.2f, 0.2f, 0.25f));
+                UiFactory.Charcoal);
             UiFactory.Text(UiFactory.Box(modal, "T", new Vector2(0, 80), new Vector2(620, 180), Color.clear),
                 "HelpText",
                 "Jump across lily pads as fast as you can!\nLeft = jump 1 pad. Right = jump 2 pads.\nFaster times earn more stars.",
-                30, Color.white);
+                30, UiFactory.Cream);
             var ok = UiFactory.Button(modal, "OK", new Vector2(0, -120), new Vector2(200, 70),
-                new Color(0.35f, 0.8f, 0.3f), "OK", 32);
+                UiFactory.SkyBlue, "OK", 32);
             ok.onClick.AddListener(() =>
             {
                 Destroy(_pauseRoot);
@@ -298,16 +298,16 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             _pauseRoot.transform.SetParent(_canvas.transform, false);
             var dim = UiFactory.Panel(_pauseRoot.transform, "Dim", new Color(0, 0, 0, 0.55f));
             var modal = UiFactory.Box(dim, "Modal", Vector2.zero, new Vector2(520, 340),
-                new Color(0.2f, 0.2f, 0.25f));
+                UiFactory.Charcoal);
             UiFactory.Text(UiFactory.Box(modal, "T", new Vector2(0, 100), new Vector2(400, 60), Color.clear),
-                "Paused", "Paused", 48, Color.white);
+                "Paused", "Paused", 48, UiFactory.Cream);
 
             var resume = UiFactory.Button(modal, "Resume", new Vector2(0, 10), new Vector2(240, 70),
-                new Color(0.35f, 0.8f, 0.3f), "Resume", 32);
+                UiFactory.SkyBlue, "Resume", 32);
             resume.onClick.AddListener(() => ShowPauseMenu(false));
 
             var quit = UiFactory.Button(modal, "Quit", new Vector2(0, -100), new Vector2(240, 70),
-                new Color(0.85f, 0.35f, 0.25f), "Quit", 32);
+                UiFactory.Salmon, "Quit", 32);
             quit.onClick.AddListener(() => GameFlow.Instance.ShowCarousel());
         }
 
@@ -320,28 +320,28 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             _resultRoot.transform.SetParent(_canvas.transform, false);
             var dim = UiFactory.Panel(_resultRoot.transform, "Dim", new Color(0, 0, 0, 0.55f));
             var modal = UiFactory.Box(dim, "Modal", Vector2.zero, new Vector2(640, 420),
-                new Color(1f, 0.72f, 0.25f));
+                UiFactory.Cream);
 
             var title = stars > 0 ? "Great jump!" : "Missed!";
             UiFactory.Text(UiFactory.Box(modal, "Title", new Vector2(0, 140), new Vector2(500, 60), Color.clear),
-                "TitleText", title, 44, Color.white);
+                "TitleText", title, 44, UiFactory.Salmon);
             UiFactory.Text(UiFactory.Box(modal, "Time", new Vector2(0, 70), new Vector2(400, 40), Color.clear),
-                "TimeText", $"Time: {time:0.00}s", 30, Color.white);
+                "TimeText", $"Time: {time:0.00}s", 30, UiFactory.Charcoal);
 
             var starRow = UiFactory.Box(modal, "Stars", new Vector2(0, 0), new Vector2(360, 50), Color.clear);
             for (var i = 0; i < 5; i++)
             {
                 var s = UiFactory.Box(starRow, $"S{i}", new Vector2((i - 2) * 55, 0), new Vector2(48, 48),
                     Color.clear);
-                UiFactory.Text(s, "T", "*", 40, i < stars ? new Color(1f, 0.85f, 0.15f) : new Color(0.4f, 0.4f, 0.4f));
+                UiFactory.Text(s, "T", "*", 40, i < stars ? UiFactory.TrophyGold : UiFactory.Silver);
             }
 
             var again = UiFactory.Button(modal, "Again", new Vector2(-140, -140), new Vector2(220, 70),
-                new Color(0.35f, 0.8f, 0.3f), "Retry", 30);
+                UiFactory.SkyBlue, "Retry", 30);
             again.onClick.AddListener(() => GameFlow.Instance.RetryJumpTheFrog());
 
             var back = UiFactory.Button(modal, "Back", new Vector2(140, -140), new Vector2(220, 70),
-                new Color(0.45f, 0.28f, 0.15f), "Back", 30);
+                UiFactory.Charcoal, "Back", 30);
             back.onClick.AddListener(() => GameFlow.Instance.ShowCarousel());
         }
     }

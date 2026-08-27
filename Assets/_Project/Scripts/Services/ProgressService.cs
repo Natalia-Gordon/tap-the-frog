@@ -93,6 +93,20 @@ namespace TapTheFrog.Services
             return _save.Data.achievements.Count;
         }
 
+        public System.Collections.Generic.List<string> ListAchievements()
+        {
+            var titles = new System.Collections.Generic.Dictionary<string, string>
+            {
+                { "first_star", "First Star" },
+                { "five_stars", "Five Stars Club" },
+                { "eight_stars", "Star Collector" }
+            };
+            var list = new System.Collections.Generic.List<string>();
+            foreach (var id in _save.Data.achievements)
+                list.Add(titles.TryGetValue(id, out var title) ? title : id);
+            return list;
+        }
+
         void UnlockAchievement(string id)
         {
             if (!_save.Data.achievements.Contains(id))

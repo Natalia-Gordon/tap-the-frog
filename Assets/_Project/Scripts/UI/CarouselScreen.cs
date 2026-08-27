@@ -61,7 +61,7 @@ namespace TapTheFrog.UI
                 var sil = UiFactory.Box(parent, "Sil" + i, new Vector2(x, y), new Vector2(220, 220), Color.clear);
                 var img = sil.GetComponent<Image>();
                 img.sprite = UiFactory.FrogSideSprite();
-                img.color = new Color(1f, 0.75f, 0.35f, 0.14f);
+                img.color = new Color(UiFactory.Salmon.r, UiFactory.Salmon.g, UiFactory.Salmon.b, 0.12f);
                 img.preserveAspect = true;
                 sil.localEulerAngles = new Vector3(0, 0, i % 2 == 0 ? -8 : 10);
             }
@@ -145,7 +145,7 @@ namespace TapTheFrog.UI
 
             // Preview window
             var previewFrame = UiFactory.Box(frameFace, "PreviewFrame", new Vector2(0, 55), new Vector2(430, 360),
-                new Color(0.2f, 0.5f, 0.12f), true);
+                UiFactory.SkyBlue, true);
             var preview = UiFactory.Box(previewFrame, "Preview", Vector2.zero, new Vector2(400, 330), Color.white,
                 true);
             var pImg = preview.GetComponent<Image>();
@@ -163,7 +163,7 @@ namespace TapTheFrog.UI
             for (var s = 0; s < 5; s++)
             {
                 var slot = UiFactory.Box(starsRow, "Slot" + s, new Vector2((s - 2) * 72f, 0), new Vector2(62, 62),
-                    new Color(0.22f, 0.48f, 0.12f, 0.9f), true);
+                    new Color(UiFactory.Charcoal.r, UiFactory.Charcoal.g, UiFactory.Charcoal.b, 0.85f), true);
                 var star = UiFactory.Box(slot, "Star", Vector2.zero, new Vector2(52, 52), Color.clear);
                 var img = star.GetComponent<Image>();
                 img.sprite = s < earned ? UiFactory.StarFilledSprite : UiFactory.StarEmptySprite;
@@ -208,7 +208,7 @@ namespace TapTheFrog.UI
             {
                 var x = (i - (count - 1) * 0.5f) * 34f;
                 var dot = UiFactory.Box(row, "D" + i, new Vector2(x, 0), new Vector2(18, 18),
-                    new Color(0.45f, 0.28f, 0.14f), true);
+                    UiFactory.Charcoal, true);
                 _dots.Add(dot.GetComponent<Image>());
             }
         }
@@ -281,9 +281,7 @@ namespace TapTheFrog.UI
             for (var i = 0; i < _dots.Count; i++)
             {
                 var active = i == _index;
-                _dots[i].color = active
-                    ? new Color(1f, 0.75f, 0.15f)
-                    : new Color(0.45f, 0.28f, 0.14f);
+                _dots[i].color = active ? UiFactory.Salmon : UiFactory.Silver;
                 _dots[i].rectTransform.sizeDelta = active ? new Vector2(26, 26) : new Vector2(16, 16);
             }
 

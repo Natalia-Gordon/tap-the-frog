@@ -10,11 +10,11 @@ namespace TapTheFrog.Data
         {
             return new List<MiniGameDef>
             {
-                Create("stack_frogs", "Stack Frogs", false, new Color(0.35f, 0.75f, 0.35f)),
-                Create("jump_the_frog", "Jump the Frog", true, new Color(0.45f, 0.9f, 0.25f)),
-                Create("frog_tower", "Frog Tower", false, new Color(0.95f, 0.55f, 0.2f)),
-                Create("pond_race", "Pond Race", false, new Color(0.3f, 0.6f, 0.95f)),
-                Create("lily_dash", "Lily Dash", false, new Color(0.2f, 0.8f, 0.7f)),
+                Create("stack_frogs", "Stack Frogs", false, new Color(0.475f, 0.667f, 0.094f)),   // MidGreen
+                Create("jump_the_frog", "Jump the Frog", true, new Color(0.580f, 0.761f, 0.125f)), // Lime
+                Create("frog_tower", "Frog Tower", false, new Color(0.784f, 0.859f, 0.180f)),     // Highlight
+                Create("pond_race", "Pond Race", false, new Color(0.298f, 0.486f, 0.082f)),       // DarkGreen
+                Create("lily_dash", "Lily Dash", false, new Color(0.922f, 0.376f, 0.404f)),       // Salmon
             };
         }
 

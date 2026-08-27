@@ -20,19 +20,43 @@ namespace TapTheFrog.UI
         static Sprite _frogHappySprite;
         static Sprite _pondPreviewSprite;
 
-        public static readonly Color WarmBgTop = new Color(0.92f, 0.58f, 0.22f);
-        public static readonly Color WarmBgBottom = new Color(0.72f, 0.38f, 0.14f);
-        public static readonly Color WarmBgCenter = new Color(1f, 0.72f, 0.28f);
-        public static readonly Color WarmBgEdge = new Color(0.55f, 0.28f, 0.1f);
-        public static readonly Color ChipBrown = new Color(0.42f, 0.24f, 0.12f);
-        public static readonly Color ChipBrownDark = new Color(0.32f, 0.17f, 0.08f);
-        public static readonly Color LimeBorder = new Color(0.55f, 0.92f, 0.22f);
-        public static readonly Color LimeBorderDark = new Color(0.28f, 0.62f, 0.12f);
-        public static readonly Color TitleOrange = new Color(1f, 0.62f, 0.12f);
-        public static readonly Color TitleGreen = new Color(0.45f, 0.86f, 0.22f);
-        public static readonly Color RankGold = new Color(1f, 0.78f, 0.18f);
-        public static readonly Color GoldStar = new Color(1f, 0.82f, 0.12f);
-        public static readonly Color CloseBlue = new Color(0.22f, 0.58f, 0.98f);
+        // Color palette from docs/frog.png swatches
+        public static readonly Color Lime = new Color(0.580f, 0.761f, 0.125f);       // #94c220
+        public static readonly Color MidGreen = new Color(0.475f, 0.667f, 0.094f);    // #79aa18
+        public static readonly Color DarkGreen = new Color(0.298f, 0.486f, 0.082f);   // #4c7c15
+        public static readonly Color Highlight = new Color(0.784f, 0.859f, 0.180f);   // #c8db2e
+        public static readonly Color PaleYellow = new Color(0.929f, 0.937f, 0.502f);  // #edef80
+        public static readonly Color Cream = new Color(0.976f, 0.937f, 0.651f);       // #f9efa6
+        public static readonly Color Charcoal = new Color(0.204f, 0.204f, 0.200f);    // #343433
+        public static readonly Color Silver = new Color(0.902f, 0.898f, 0.894f);      // #e6e5e4
+        public static readonly Color Salmon = new Color(0.922f, 0.376f, 0.404f);      // #eb6067
+        public static readonly Color SkyBlue = new Color(0.22f, 0.58f, 0.95f);
+        public static readonly Color SoftPeach = new Color(1f, 0.72f, 0.48f);
+        public static readonly Color SoftCoral = new Color(1f, 0.55f, 0.42f);
+
+        // UI roles — cream / coral / blue / gold for contrast; green reserved for frog brand
+        public static readonly Color WarmBgTop = Cream;
+        public static readonly Color WarmBgBottom = SoftPeach;
+        public static readonly Color WarmBgCenter = new Color(1f, 0.96f, 0.82f);
+        public static readonly Color WarmBgEdge = SoftCoral;
+        public static readonly Color ChipBrown = Charcoal;
+        public static readonly Color ChipBrownDark = new Color(0.16f, 0.14f, 0.14f);
+        public static readonly Color LimeBorder = SoftPeach;
+        public static readonly Color LimeBorderDark = Salmon;
+        public static readonly Color TitleOrange = Salmon;
+        public static readonly Color TitleGreen = Lime;
+        public static readonly Color RankGold = Lime; // bright green — readable, not too dark
+        public static readonly Color GoldStar = new Color(1f, 0.82f, 0.18f);
+        public static readonly Color CloseBlue = Salmon;
+        public static readonly Color BadgeAccent = Salmon;
+        public static readonly Color BadgeBlue = SkyBlue;
+        public static readonly Color WarmChip = SkyBlue;
+        public static readonly Color WarmChipLight = SoftPeach;
+        public static readonly Color KidsButton = SkyBlue;
+        public static readonly Color KidsButtonAlt = Salmon;
+        public static readonly Color TrophyGold = new Color(1f, 0.82f, 0.18f);
+        public static readonly Color Ink = Charcoal;
+        public static readonly Color RankFill = new Color(1f, 0.72f, 0.18f);
 
         public static Sprite WhiteSprite
         {
@@ -65,8 +89,39 @@ namespace TapTheFrog.UI
             }
         }
 
-        public static Sprite StarFilledSprite => _starFilled ??= MakeStar(true);
-        public static Sprite StarEmptySprite => _starEmpty ??= MakeStar(false);
+        public static Sprite StarFilledSprite
+        {
+            get
+            {
+                if (_starFilled != null)
+                    return _starFilled;
+                _starFilled = LoadSpriteFromPngFile("star.png");
+                if (_starFilled != null)
+                    return _starFilled;
+                var fromResources = Resources.Load<Sprite>("Art/star");
+                if (fromResources != null)
+                    return _starFilled = fromResources;
+                _starFilled = MakeStar(true);
+                return _starFilled;
+            }
+        }
+
+        public static Sprite StarEmptySprite
+        {
+            get
+            {
+                if (_starEmpty != null)
+                    return _starEmpty;
+                _starEmpty = LoadSpriteFromPngFile("star_empty.png");
+                if (_starEmpty != null)
+                    return _starEmpty;
+                var fromResources = Resources.Load<Sprite>("Art/star_empty");
+                if (fromResources != null)
+                    return _starEmpty = fromResources;
+                _starEmpty = MakeStar(false);
+                return _starEmpty;
+            }
+        }
         public static Sprite ClockIconSprite => _clockIcon ??= MakeClockIcon();
         public static Sprite ArrowLeftSprite => _arrowLeft ??= MakeArrowLeft();
         public static Sprite HintArrowSprite => _hintArrow ??= MakeHintArrow();
@@ -156,23 +211,60 @@ namespace TapTheFrog.UI
         }
 
         public static Button GlossyIconButton(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
-            Vector2 size, Sprite icon, Color iconColor)
+            Vector2 size, Sprite icon, Color iconColor, Color? faceColor = null)
         {
-            var shadow = Box(parent, name + "Shadow", Vector2.zero, size + new Vector2(8, 8),
-                new Color(0, 0, 0, 0.28f), true);
-            AnchorCorner(shadow, anchor, anchoredPos + new Vector2(0, -5), size + new Vector2(8, 8));
+            var face = faceColor ?? KidsButton;
+            var gloss = Color.Lerp(face, Color.white, 0.45f);
 
-            var btn = Button(parent, name, Vector2.zero, size, ChipBrown, "", 1, true);
+            var shadow = Box(parent, name + "Shadow", Vector2.zero, size + new Vector2(10, 10),
+                new Color(0, 0, 0, 0.22f), true);
+            AnchorCorner(shadow, anchor, anchoredPos + new Vector2(0, -5), size + new Vector2(10, 10));
+
+            var btn = Button(parent, name, Vector2.zero, size, face, "", 1, true);
             AnchorCorner(btn.GetComponent<RectTransform>(), anchor, anchoredPos, size);
-            Box(btn.transform, "Gloss", new Vector2(0, size.y * 0.22f),
-                new Vector2(size.x - 16, size.y * 0.36f), new Color(1f, 1f, 1f, 0.14f), true);
+            // Bright kids-style top gloss
+            Box(btn.transform, "EdgeLight", new Vector2(0, size.y * 0.28f),
+                new Vector2(size.x - 14, size.y * 0.42f), new Color(1f, 1f, 1f, 0.28f), true);
+            Box(btn.transform, "Gloss", new Vector2(0, size.y * 0.16f),
+                new Vector2(size.x - 22, size.y * 0.24f),
+                new Color(gloss.r, gloss.g, gloss.b, 0.65f), true);
 
-            var iconBox = Box(btn.transform, "Icon", Vector2.zero, size * 0.58f, Color.clear);
+            var iconBox = Box(btn.transform, "Icon", Vector2.zero, size * 0.62f, Color.clear);
             var img = iconBox.GetComponent<Image>();
             img.sprite = icon;
             img.color = iconColor;
             img.preserveAspect = true;
+            img.raycastTarget = false;
+
+            var label = btn.GetComponentInChildren<Text>();
+            if (label != null)
+            {
+                label.text = "";
+                label.raycastTarget = false;
+            }
+
             return btn;
+        }
+
+        public static RectTransform NotificationBadge(Transform parent, string name, Vector2 anchoredPos, Vector2 size,
+            string value)
+        {
+            // White ring
+            var ring = Box(parent, name + "Ring", anchoredPos, size + new Vector2(8, 8), Color.clear);
+            var ringImg = ring.GetComponent<Image>();
+            ringImg.sprite = CircleSprite(Color.white, 64);
+            ringImg.color = Color.white;
+            ringImg.preserveAspect = true;
+            ringImg.raycastTarget = false;
+
+            var badge = Box(parent, name, anchoredPos, size, Color.clear);
+            var img = badge.GetComponent<Image>();
+            img.sprite = CircleSprite(BadgeBlue, 64);
+            img.color = Color.white;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            Text(badge, "BadgeText", value, Mathf.Max(18, Mathf.RoundToInt(size.x * 0.48f)), Color.white);
+            return badge;
         }
 
         public static Button RoundBadgeButton(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
@@ -229,12 +321,22 @@ namespace TapTheFrog.UI
         }
 
         public static Text Text(Transform parent, string name, string content, int fontSize, Color color,
-            TextAnchor align = TextAnchor.MiddleCenter, bool shadowed = false)
+            TextAnchor align = TextAnchor.MiddleCenter, bool shadowed = false, bool cartoon = false)
         {
             if (shadowed)
             {
-                var shadow = Text(parent, name + "Shadow", content, fontSize, new Color(0, 0, 0, 0.55f), align);
-                shadow.rectTransform.anchoredPosition = new Vector2(3, -3);
+                // Soft drop + chunky kids outline for cartoon titles
+                var outline = new Color(0.08f, 0.12f, 0.05f, 0.85f);
+                foreach (var o in new[]
+                         {
+                             new Vector2(3, -3), new Vector2(-2, 0), new Vector2(2, 0),
+                             new Vector2(0, -2), new Vector2(0, 2)
+                         })
+                {
+                    var edge = Text(parent, name + "Outline" + o.x + "_" + o.y, content, fontSize, outline, align,
+                        false, cartoon);
+                    edge.rectTransform.anchoredPosition = o;
+                }
             }
 
             var go = new GameObject(name, typeof(RectTransform));
@@ -242,7 +344,7 @@ namespace TapTheFrog.UI
             var rt = go.GetComponent<RectTransform>();
             Stretch(rt);
             var text = go.AddComponent<Text>();
-            text.font = ResolveFont();
+            text.font = cartoon ? ResolveCartoonFont() : ResolveFont();
             text.text = content;
             text.fontSize = fontSize;
             text.fontStyle = FontStyle.Bold;
@@ -259,16 +361,45 @@ namespace TapTheFrog.UI
             if (text == null)
                 return;
             text.text = content;
-            // Keep drop-shadow sibling in sync (created by Text(..., shadowed: true))
-            var shadowTf = text.transform.parent != null
-                ? text.transform.parent.Find(text.gameObject.name + "Shadow")
-                : null;
-            if (shadowTf != null)
+            if (text.transform.parent == null)
+                return;
+
+            // Sync drop-shadow / outline siblings created by Text(..., shadowed: true)
+            for (var i = 0; i < text.transform.parent.childCount; i++)
             {
-                var shadow = shadowTf.GetComponent<Text>();
-                if (shadow != null)
-                    shadow.text = content;
+                var child = text.transform.parent.GetChild(i);
+                if (child == text.transform)
+                    continue;
+                if (!child.name.StartsWith(text.gameObject.name))
+                    continue;
+                var sibling = child.GetComponent<Text>();
+                if (sibling != null)
+                    sibling.text = content;
             }
+        }
+
+        static Font _cartoonFont;
+
+        public static Font ResolveCartoonFont()
+        {
+            if (_cartoonFont != null)
+                return _cartoonFont;
+
+            _cartoonFont = Font.CreateDynamicFontFromOSFont(new[]
+            {
+                "Comic Sans MS",
+                "Segoe Print",
+                "MV Boli",
+                "Comic Sans",
+                "Arial Rounded MT Bold",
+                "Trebuchet MS",
+                "Arial"
+            }, 64);
+            if (_cartoonFont != null)
+                return _cartoonFont;
+
+            _cartoonFont = ResolveFont();
+            return _cartoonFont;
         }
 
         static Font ResolveFont()
@@ -489,19 +620,19 @@ namespace TapTheFrog.UI
             for (var x = 0; x < size; x++)
             {
                 var t = y / (float)(size - 1);
-                var water = Color.Lerp(new Color(0.12f, 0.42f, 0.82f), new Color(0.45f, 0.78f, 0.98f), t);
+                var water = Color.Lerp(DarkGreen, MidGreen, t);
                 if (y > 170)
                 {
                     var bank = Mathf.InverseLerp(170, 255, y);
-                    water = Color.Lerp(water, new Color(0.55f, 0.75f, 0.35f), bank * 0.55f);
+                    water = Color.Lerp(water, Highlight, bank * 0.55f);
                 }
 
                 tex.SetPixel(x, y, water);
             }
 
-            FillEllipse(tex, 128, 78, 78, 30, new Color(0.05f, 0.08f, 0.05f));
-            FillEllipse(tex, 128, 84, 74, 28, new Color(0.12f, 0.42f, 0.16f));
-            FillEllipse(tex, 128, 88, 62, 20, new Color(0.2f, 0.58f, 0.22f));
+            FillEllipse(tex, 128, 78, 78, 30, Charcoal);
+            FillEllipse(tex, 128, 84, 74, 28, DarkGreen);
+            FillEllipse(tex, 128, 88, 62, 20, Lime);
 
             var frog = FrogSprite();
             if (frog != null && frog.texture != null)
@@ -664,11 +795,11 @@ namespace TapTheFrog.UI
                 if (filled)
                 {
                     var t = y / (float)size;
-                    tex.SetPixel(x, y, Color.Lerp(new Color(1f, 0.55f, 0.05f), GoldStar, t));
+                    tex.SetPixel(x, y, Color.Lerp(MidGreen, GoldStar, t));
                 }
                 else
                 {
-                    tex.SetPixel(x, y, new Color(0.2f, 0.45f, 0.12f, 0.85f));
+                    tex.SetPixel(x, y, new Color(DarkGreen.r, DarkGreen.g, DarkGreen.b, 0.85f));
                 }
             }
 
@@ -680,9 +811,9 @@ namespace TapTheFrog.UI
                     var on = PointInStar(x, y, cx, cy, outer, inner);
                     var inn = PointInStar(x, y, cx, cy, outer - 5f, inner - 2f);
                     if (on && !inn)
-                        tex.SetPixel(x, y, new Color(0.15f, 0.35f, 0.08f, 1f));
+                        tex.SetPixel(x, y, DarkGreen);
                     else if (inn)
-                        tex.SetPixel(x, y, new Color(0.25f, 0.55f, 0.15f, 0.55f));
+                        tex.SetPixel(x, y, new Color(MidGreen.r, MidGreen.g, MidGreen.b, 0.55f));
                 }
             }
 
@@ -710,9 +841,9 @@ namespace TapTheFrog.UI
             const int size = 64;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Clear(tex);
-            FillEllipse(tex, 32, 32, 26, 26, new Color(1f, 0.7f, 0.15f));
-            FillEllipse(tex, 32, 32, 20, 20, new Color(1f, 0.85f, 0.35f));
-            FillEllipse(tex, 32, 32, 16, 16, new Color(0.95f, 0.55f, 0.1f));
+            FillEllipse(tex, 32, 32, 26, 26, Highlight);
+            FillEllipse(tex, 32, 32, 20, 20, PaleYellow);
+            FillEllipse(tex, 32, 32, 16, 16, MidGreen);
             for (var i = 0; i < 14; i++)
                 tex.SetPixel(32, 32 + i, Color.white);
             for (var i = 0; i < 10; i++)
@@ -727,7 +858,7 @@ namespace TapTheFrog.UI
             const int size = 64;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Clear(tex);
-            var col = new Color(1f, 0.55f, 0.12f);
+            var col = Lime;
             for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
             {
@@ -749,7 +880,7 @@ namespace TapTheFrog.UI
             const int h = 120;
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
             Clear(tex);
-            var col = new Color(0.25f, 0.12f, 0.05f, 1f);
+            var col = Ink;
 
             Vector2 Pos(float t)
             {
@@ -809,33 +940,50 @@ namespace TapTheFrog.UI
 
         static Sprite MakeTrophyIcon()
         {
-            const int size = 64;
+            const int size = 96;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Clear(tex);
-            var gold = new Color(1f, 0.82f, 0.18f);
-            var dark = new Color(0.75f, 0.45f, 0.05f);
-            FillEllipse(tex, 32, 38, 16, 14, gold);
-            FillEllipse(tex, 32, 40, 12, 10, new Color(1f, 0.9f, 0.35f));
-            for (var y = 18; y < 30; y++)
-            for (var x = 28; x < 36; x++)
-                tex.SetPixel(x, y, gold);
-            for (var y = 12; y < 18; y++)
-            for (var x = 22; x < 42; x++)
-                tex.SetPixel(x, y, dark);
-            for (var y = 8; y < 14; y++)
-            for (var x = 18; x < 46; x++)
-                tex.SetPixel(x, y, gold);
-            // handles
-            for (var a = 0; a < 20; a++)
+            var gold = TrophyGold;
+            var goldHi = new Color(1f, 0.92f, 0.45f);
+            var goldLo = new Color(0.85f, 0.55f, 0.08f);
+
+            // Cup body
+            FillEllipse(tex, 48, 58, 24, 20, gold);
+            FillEllipse(tex, 48, 60, 18, 14, goldHi);
+            // Star in cup
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
             {
-                var ang = Mathf.PI * 0.15f + a / 20f * Mathf.PI * 0.7f;
-                var lx = Mathf.RoundToInt(16 + Mathf.Cos(ang) * 8);
-                var ly = Mathf.RoundToInt(38 + Mathf.Sin(ang) * 10);
-                var rx = Mathf.RoundToInt(48 - Mathf.Cos(ang) * 8);
-                if (lx >= 0 && lx < size && ly >= 0 && ly < size)
-                    tex.SetPixel(lx, ly, gold);
-                if (rx >= 0 && rx < size && ly >= 0 && ly < size)
-                    tex.SetPixel(rx, ly, gold);
+                if (PointInStar(x, y, 48f, 58f, 10f, 4.2f))
+                    tex.SetPixel(x, y, goldLo);
+            }
+
+            // Stem
+            for (var y = 28; y < 46; y++)
+            for (var x = 42; x < 54; x++)
+                tex.SetPixel(x, y, gold);
+            // Base
+            for (var y = 18; y < 28; y++)
+            for (var x = 34; x < 62; x++)
+                tex.SetPixel(x, y, goldLo);
+            for (var y = 12; y < 20; y++)
+            for (var x = 26; x < 70; x++)
+                tex.SetPixel(x, y, gold);
+
+            // Handles
+            for (var a = 0; a < 36; a++)
+            {
+                var ang = -0.2f + a / 36f * Mathf.PI * 1.1f;
+                for (var t = -2; t <= 2; t++)
+                {
+                    var lx = Mathf.RoundToInt(24 + Mathf.Cos(ang) * (14 + t * 0.3f));
+                    var ly = Mathf.RoundToInt(56 + Mathf.Sin(ang) * (16 + t * 0.3f));
+                    var rx = Mathf.RoundToInt(72 - Mathf.Cos(ang) * (14 + t * 0.3f));
+                    if (lx >= 0 && lx < size && ly >= 0 && ly < size)
+                        tex.SetPixel(lx, ly, gold);
+                    if (rx >= 0 && rx < size && ly >= 0 && ly < size)
+                        tex.SetPixel(rx, ly, gold);
+                }
             }
 
             tex.Apply();
@@ -866,7 +1014,7 @@ namespace TapTheFrog.UI
                     tex.SetPixel(x, y, Color.clear);
             }
 
-            FillEllipse(tex, 32, 32, 7, 7, new Color(0.42f, 0.24f, 0.12f));
+            FillEllipse(tex, 32, 32, 7, 7, Charcoal);
             tex.Apply();
             tex.filterMode = FilterMode.Bilinear;
             return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);

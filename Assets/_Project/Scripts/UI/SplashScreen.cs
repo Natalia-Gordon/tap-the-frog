@@ -11,7 +11,7 @@ namespace TapTheFrog.UI
             var canvas = UiFactory.CreateCanvas("SplashCanvas");
             canvas.transform.SetParent(transform, false);
 
-            UiFactory.Panel(canvas.transform, "Bg", new Color(0.2f, 0.65f, 0.7f));
+            UiFactory.RadialWarmBackground(canvas.transform, "Bg");
 
             var icon = UiFactory.Box(canvas.transform, "Icon", new Vector2(0, 120), new Vector2(260, 260),
                 Color.clear);
@@ -21,13 +21,13 @@ namespace TapTheFrog.UI
             img.preserveAspect = true;
 
             UiFactory.Text(UiFactory.Box(canvas.transform, "TitleBox", new Vector2(0, -40), new Vector2(700, 80), Color.clear),
-                "Title", "Tap the Frog", 64, Color.white);
+                "Title", "Tap the Frog", 64, UiFactory.Salmon, TextAnchor.MiddleCenter, true);
 
             var play = UiFactory.Button(canvas.transform, "Play", new Vector2(0, -180), new Vector2(420, 100),
-                new Color(0.35f, 0.85f, 0.3f), "OK, PLAY NOW!", 40);
+                UiFactory.SkyBlue, "OK, PLAY NOW!", 40);
             var label = play.GetComponentInChildren<Text>();
             if (label != null)
-                label.color = Color.black;
+                label.color = Color.white;
 
             play.onClick.AddListener(() =>
             {
