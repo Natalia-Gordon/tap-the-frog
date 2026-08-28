@@ -176,6 +176,17 @@ def process_game_card():
     for x, y in pit_pixels:
         px[x, y] = (0, 0, 0, 0)
 
+    # White-base frame body so Unity Image.color tint shows vivid cartoon colors.
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a < 20:
+                continue
+            if r < 90 and g < 110 and b < 70:
+                px[x, y] = (max(r, 18), max(g, 28), max(b, 8), 255)
+            else:
+                px[x, y] = (255, 255, 255, a)
+
     out = os.path.join(ART, "game_card_frame_baked.png")
     card.save(out, "PNG")
 

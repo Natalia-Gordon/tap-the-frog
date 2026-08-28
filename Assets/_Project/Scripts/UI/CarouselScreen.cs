@@ -11,9 +11,13 @@ namespace TapTheFrog.UI
     {
         const float CardWidth = 580f;
         const float CardHeight = 640f;
-        const float CardSpacing = 760f;
-        const float FocusScale = 1f;
-        const float SideScale = 0.76f;
+        const float CardGap = 32f;
+        static float CardSpacing => CardWidth * 0.5f * (FocusScale + SideScale) + CardGap;
+        const float FocusScale = 1.08f;
+        const float SideScale = 0.80f;
+        const float SnapDragThreshold = 100f;
+        const float AnimSmoothTime = 0.22f;
+        const float ScreenPad = 16f;
 
         // Layout from UiFactory.GameCardPreviewLayout (1024×986 baked frame).
         const float TitleBandTop = 0.179f;
@@ -34,8 +38,10 @@ namespace TapTheFrog.UI
         readonly List<CanvasGroup> _cardGroups = new List<CanvasGroup>();
         bool _dragging;
         float _dragStartX;
-        float _trackStartX;
-        float _snapX;
+        float _scrollStartOffset;
+        float _scrollOffset;
+        float _scrollVelocity;
+        RectTransform _viewport;
 
         void Start()
         {
@@ -126,7 +132,7 @@ namespace TapTheFrog.UI
             viewport.pivot = new Vector2(0.5f, 0.5f);
             viewport.anchoredPosition = new Vector2(0f, -20f);
             viewport.sizeDelta = new Vector2(0f, 760f);
-            go.AddComponent<RectMask2D>();
+            _viewport = viewport;
 
             _track = new GameObject("Track", typeof(RectTransform)).GetComponent<RectTransform>();
             _track.SetParent(viewport, false);
@@ -137,6 +143,16 @@ namespace TapTheFrog.UI
 
             for (var i = 0; i < _games.Count; i++)
                 _cards.Add(CreateCard(_track, _games[i]));
+        }
+
+        static Color CartoonFrameTint(Color accent)
+        {
+            var hsv = Color.RGBToHSV(accent, out var h, out var s, out var v);
+            s = Mathf.Clamp01(s * 1.08f + 0.12f);
+            v = Mathf.Clamp01(v * 1.05f + 0.08f);
+            var rgb = Color.HSVToRGB(h, s, v);
+            rgb.a = 1f;
+            return rgb;
         }
 
         RectTransform CreateCard(Transform parent, MiniGameDef def)
@@ -178,6 +194,7 @@ namespace TapTheFrog.UI
             var frameOverlay = UiFactory.Empty(frameRoot, "FrameOverlay", Vector2.zero, new Vector2(frameW, frameH));
             var frameImg = frameOverlay.gameObject.AddComponent<Image>();
             frameImg.sprite = frameSprite;
+            frameImg.color = CartoonFrameTint(def.accentColor);
             frameImg.preserveAspect = false;
             frameImg.type = Image.Type.Simple;
             frameImg.raycastTarget = false;
@@ -344,11 +361,82 @@ namespace TapTheFrog.UI
 
         void Navigate(int delta)
         {
-            var next = Mathf.Clamp(_index + delta, 0, _games.Count - 1);
-            if (next == _index)
+            if (_games == null || _games.Count == 0 || delta == 0)
                 return;
-            _index = next;
+            _index = WrapIndex(_index + delta, _games.Count);
+            _scrollOffset -= delta * CardSpacing;
+            _scrollVelocity = 0f;
             Refresh(false);
+        }
+
+        static int WrapIndex(int index, int count)
+        {
+            if (count <= 0)
+                return 0;
+            var wrapped = index % count;
+            return wrapped < 0 ? wrapped + count : wrapped;
+        }
+
+        static float ShortestDelta(int cardIndex, int centerIndex, int count)
+        {
+            var delta = (float)(cardIndex - centerIndex);
+            var half = count * 0.5f;
+            while (delta > half)
+                delta -= count;
+            while (delta < -half)
+                delta += count;
+            return delta;
+        }
+
+        float VisibleHalfWidth()
+        {
+            var width = _viewport != null ? _viewport.rect.width : 1920f;
+            return Mathf.Max(200f, width * 0.5f - ScreenPad);
+        }
+
+        void ApplyCardLayout()
+        {
+            if (_games == null || _games.Count == 0)
+                return;
+
+            var count = _games.Count;
+            var fracCenter = -_scrollOffset / CardSpacing;
+            var halfScreen = VisibleHalfWidth();
+            var order = new List<(int index, float distance)>(count);
+
+            for (var i = 0; i < _cards.Count; i++)
+            {
+                var delta = ShortestDelta(i, _index, count) + fracCenter;
+                var absDelta = Mathf.Abs(delta);
+                var falloff = Mathf.Clamp01(absDelta);
+                var scale = Mathf.Lerp(FocusScale, SideScale, falloff);
+                var x = delta * CardSpacing;
+                var halfCard = CardWidth * scale * 0.5f;
+                var fullyOnScreen = Mathf.Abs(x) + halfCard <= halfScreen;
+
+                if (!fullyOnScreen)
+                {
+                    _cards[i].gameObject.SetActive(false);
+                    continue;
+                }
+
+                _cards[i].gameObject.SetActive(true);
+                _cards[i].anchoredPosition = new Vector2(x, 0f);
+                _cards[i].localEulerAngles = Vector3.zero;
+                _cards[i].localScale = Vector3.one * scale;
+
+                if (i < _cardGroups.Count)
+                {
+                    _cardGroups[i].alpha = Mathf.Lerp(1f, 0.88f, falloff);
+                    _cardGroups[i].blocksRaycasts = absDelta < 0.45f;
+                }
+
+                order.Add((i, absDelta));
+            }
+
+            order.Sort((a, b) => b.distance.CompareTo(a.distance));
+            for (var rank = 0; rank < order.Count; rank++)
+                _cards[order[rank].index].SetSiblingIndex(rank);
         }
 
         void PlayGame(MiniGameDef def)
@@ -370,16 +458,15 @@ namespace TapTheFrog.UI
         {
             _dragging = true;
             _dragStartX = screenX;
-            _trackStartX = _track.anchoredPosition.x;
+            _scrollStartOffset = _scrollOffset;
         }
 
         public void Drag(float screenX)
         {
             if (!_dragging)
                 return;
-            var dx = (screenX - _dragStartX) * 1.15f;
-            _track.anchoredPosition = new Vector2(_trackStartX + dx, 0);
-            UpdateCardMotionVisuals();
+            _scrollOffset = _scrollStartOffset + (screenX - _dragStartX) * 1.15f;
+            ApplyCardLayout();
         }
 
         public void EndDrag()
@@ -387,34 +474,36 @@ namespace TapTheFrog.UI
             if (!_dragging)
                 return;
             _dragging = false;
-            var offset = _track.anchoredPosition.x - (-_index * CardSpacing);
-            if (offset < -100)
-                _index = Mathf.Min(_games.Count - 1, _index + 1);
-            else if (offset > 100)
-                _index = Mathf.Max(0, _index - 1);
+            _scrollVelocity = 0f;
+
+            if (_scrollOffset < -SnapDragThreshold)
+            {
+                _index = WrapIndex(_index + 1, _games.Count);
+                _scrollOffset += CardSpacing;
+            }
+            else if (_scrollOffset > SnapDragThreshold)
+            {
+                _index = WrapIndex(_index - 1, _games.Count);
+                _scrollOffset -= CardSpacing;
+            }
+
             Refresh(false);
         }
 
         void Refresh(bool instant)
         {
-            _index = Mathf.Clamp(_index, 0, _games.Count - 1);
+            _index = WrapIndex(_index, _games.Count);
             var def = _games[_index];
             if (_titleText != null)
                 UiFactory.SetText(_titleText, def.title);
 
-            _snapX = -_index * CardSpacing;
-            if (instant && _track != null)
-                _track.anchoredPosition = new Vector2(_snapX, 0);
-
-            for (var i = 0; i < _cards.Count; i++)
+            if (instant)
             {
-                _cards[i].anchoredPosition = new Vector2(i * CardSpacing, 0);
-                var dist = Mathf.Abs(i - _index);
-                var scale = dist == 0 ? FocusScale : SideScale;
-                _cards[i].localScale = Vector3.one * scale;
-                if (i < _cardGroups.Count)
-                    _cardGroups[i].alpha = dist == 0 ? 1f : 0.88f;
+                _scrollOffset = 0f;
+                _scrollVelocity = 0f;
             }
+
+            ApplyCardLayout();
 
             for (var i = 0; i < _dots.Count; i++)
             {
@@ -426,9 +515,9 @@ namespace TapTheFrog.UI
             }
 
             if (_prevArrow != null)
-                _prevArrow.color = _index > 0 ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+                _prevArrow.color = Color.white;
             if (_nextArrow != null)
-                _nextArrow.color = _index < _games.Count - 1 ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+                _nextArrow.color = Color.white;
 
             if (_clocksHud != null)
                 _clocksHud.text = "× " + GameServices.Instance.Clocks.Clocks;
@@ -437,22 +526,9 @@ namespace TapTheFrog.UI
                                  GameServices.Instance.Progress.MaxStars;
         }
 
-        void UpdateCardMotionVisuals()
-        {
-            if (_track == null)
-                return;
-            var center = -_track.anchoredPosition.x / CardSpacing;
-            for (var i = 0; i < _cards.Count; i++)
-            {
-                var dist = Mathf.Abs(i - center);
-                var scale = Mathf.Lerp(FocusScale, SideScale, Mathf.Clamp01(dist));
-                _cards[i].localScale = Vector3.one * scale;
-            }
-        }
-
         void Update()
         {
-            if (_track == null)
+            if (_cards.Count == 0)
                 return;
 
             if (!_dragging)
@@ -460,10 +536,14 @@ namespace TapTheFrog.UI
 #if UNITY_STANDALONE || UNITY_EDITOR
                 HandleKeyboardNavigation();
 #endif
-                var pos = _track.anchoredPosition;
-                pos.x = Mathf.Lerp(pos.x, _snapX, Time.deltaTime * 12f);
-                _track.anchoredPosition = pos;
-                UpdateCardMotionVisuals();
+                _scrollOffset = Mathf.SmoothDamp(_scrollOffset, 0f, ref _scrollVelocity, AnimSmoothTime);
+                if (Mathf.Abs(_scrollOffset) < 0.4f)
+                {
+                    _scrollOffset = 0f;
+                    _scrollVelocity = 0f;
+                }
+
+                ApplyCardLayout();
             }
         }
 
@@ -473,12 +553,12 @@ namespace TapTheFrog.UI
             if (Input.GetKeyDown(KeyCode.LeftArrow))
             {
                 GameServices.Instance.Audio.PlayClick();
-                Navigate(-1);
+                Navigate(1);
             }
             else if (Input.GetKeyDown(KeyCode.RightArrow))
             {
                 GameServices.Instance.Audio.PlayClick();
-                Navigate(1);
+                Navigate(-1);
             }
             if (UiKeyboard.SubmitPressedThisFrame())
             {
