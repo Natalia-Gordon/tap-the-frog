@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,10 +9,12 @@ namespace TapTheFrog.UI
     {
         static Sprite _whiteSprite;
         static Sprite _roundedSprite;
+        static readonly Dictionary<int, Sprite> _roundedMaskSprites = new Dictionary<int, Sprite>();
         static Sprite _starFilled;
         static Sprite _starEmpty;
         static Sprite _clockIcon;
         static Sprite _arrowLeft;
+        static Sprite _arrowRight;
         static Sprite _hintArrow;
         static Sprite _trophyIcon;
         static Sprite _gearIcon;
@@ -19,6 +22,11 @@ namespace TapTheFrog.UI
         static Sprite _frogSideSprite;
         static Sprite _frogHappySprite;
         static Sprite _pondPreviewSprite;
+        static Sprite _jumpFrogCardSprite;
+        static Sprite _jumpFrogLandscapeSprite;
+        static Sprite _carouselDotActive;
+        static Sprite _carouselDotInactive;
+        static Sprite _gameCardFrameSprite;
 
         // Color palette from docs/frog.png swatches
         public static readonly Color Lime = new Color(0.580f, 0.761f, 0.125f);       // #94c220
@@ -58,6 +66,16 @@ namespace TapTheFrog.UI
         public static readonly Color Ink = Charcoal;
         public static readonly Color RankFill = new Color(1f, 0.72f, 0.18f);
 
+        // Carousel reference (docs/24644.jpg) — warm brown UI + lime cards
+        public static readonly Color CarouselBrown = new Color(0.58f, 0.34f, 0.20f);
+        public static readonly Color CarouselBrownDark = new Color(0.40f, 0.23f, 0.13f);
+        public static readonly Color CarouselDotBrown = new Color(0.48f, 0.30f, 0.17f);
+        public static readonly Color CarouselLimeFrame = new Color(0.58f, 0.76f, 0.13f);
+        public static readonly Color CarouselLimeDark = new Color(0.42f, 0.58f, 0.10f);
+        public static readonly Color CarouselLimeFace = new Color(0.70f, 0.84f, 0.20f);
+        public static readonly Color CarouselStarSlot = new Color(0.32f, 0.46f, 0.10f);
+        public static readonly Color CarouselCloseBlue = new Color(0.18f, 0.48f, 0.92f);
+
         public static Sprite WhiteSprite
         {
             get
@@ -95,6 +113,9 @@ namespace TapTheFrog.UI
             {
                 if (_starFilled != null)
                     return _starFilled;
+                _starFilled = LoadTrimmedStarSprite("star_active", "star_active.png");
+                if (_starFilled != null)
+                    return _starFilled;
                 _starFilled = LoadSpriteFromPngFile("star.png");
                 if (_starFilled != null)
                     return _starFilled;
@@ -112,6 +133,9 @@ namespace TapTheFrog.UI
             {
                 if (_starEmpty != null)
                     return _starEmpty;
+                _starEmpty = LoadTrimmedStarSprite("star_inactive", "star_inactive.png");
+                if (_starEmpty != null)
+                    return _starEmpty;
                 _starEmpty = LoadSpriteFromPngFile("star_empty.png");
                 if (_starEmpty != null)
                     return _starEmpty;
@@ -124,6 +148,7 @@ namespace TapTheFrog.UI
         }
         public static Sprite ClockIconSprite => _clockIcon ??= MakeClockIcon();
         public static Sprite ArrowLeftSprite => _arrowLeft ??= MakeArrowLeft();
+        public static Sprite ArrowRightSprite => _arrowRight ??= MakeArrowRight();
         public static Sprite HintArrowSprite => _hintArrow ??= MakeHintArrow();
         public static Sprite TrophyIconSprite => _trophyIcon ??= MakeTrophyIcon();
         public static Sprite GearIconSprite => _gearIcon ??= MakeGearIcon();
@@ -175,6 +200,41 @@ namespace TapTheFrog.UI
             img.sprite = sprite;
             img.type = Image.Type.Simple;
             img.color = Color.white;
+            return rt;
+        }
+
+        /// <summary>Carousel page backdrop — warm brown/orange radial (not the in-card lake art).</summary>
+        public static RectTransform CarouselPageBackground(Transform parent, string name)
+        {
+            var center = new Color(0.92f, 0.62f, 0.38f);
+            var mid = new Color(0.78f, 0.48f, 0.28f);
+            var edge = new Color(0.42f, 0.24f, 0.13f);
+
+            var rt = Panel(parent, name, Color.white);
+            const int size = 128;
+            var raw = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            raw.wrapMode = TextureWrapMode.Clamp;
+            raw.filterMode = FilterMode.Bilinear;
+            var cx = (size - 1) * 0.5f;
+            var cy = (size - 1) * 0.52f;
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                var dx = (x - cx) / cx;
+                var dy = (y - cy) / cy;
+                var d = Mathf.Sqrt(dx * dx + dy * dy);
+                var t = Mathf.Clamp01(d * 0.95f);
+                var c = t < 0.55f ? Color.Lerp(center, mid, t / 0.55f) : Color.Lerp(mid, edge, (t - 0.55f) / 0.45f);
+                raw.SetPixel(x, y, c);
+            }
+
+            raw.Apply();
+            var sprite = Sprite.Create(raw, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            var img = rt.GetComponent<Image>();
+            img.sprite = sprite;
+            img.type = Image.Type.Simple;
+            img.color = Color.white;
+            img.raycastTarget = false;
             return rt;
         }
 
@@ -287,6 +347,62 @@ namespace TapTheFrog.UI
             return btn;
         }
 
+        public static RectTransform Empty(Transform parent, string name, Vector2 anchoredPos, Vector2 size)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = size;
+            return rt;
+        }
+
+        public static Image SpriteGraphic(Transform parent, string name, Vector2 anchoredPos, Vector2 size,
+            Sprite sprite, bool preserveAspect = true)
+        {
+            var rt = Empty(parent, name, anchoredPos, size);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = sprite;
+            img.color = Color.white;
+            img.preserveAspect = preserveAspect;
+            img.type = Image.Type.Simple;
+            img.raycastTarget = false;
+            img.maskable = true;
+            img.canvasRenderer.cullTransparentMesh = true;
+            return img;
+        }
+
+        /// <summary>Clip children to a rounded rect matching the card preview well.</summary>
+        public static void ApplyRoundedMask(RectTransform rt, float cornerRadius)
+        {
+            var radius = Mathf.Clamp(Mathf.RoundToInt(cornerRadius), 8, 56);
+            var img = rt.gameObject.GetComponent<Image>();
+            if (img == null)
+                img = rt.gameObject.AddComponent<Image>();
+            img.sprite = RoundedMaskSprite(radius);
+            img.type = Image.Type.Sliced;
+            var size = Mathf.Max(rt.rect.width, rt.rect.height, 1f);
+            img.pixelsPerUnitMultiplier = 128f / size;
+            img.color = Color.white;
+            img.raycastTarget = false;
+
+            var mask = rt.gameObject.GetComponent<Mask>();
+            if (mask == null)
+                mask = rt.gameObject.AddComponent<Mask>();
+            mask.showMaskGraphic = false;
+        }
+
+        static Sprite RoundedMaskSprite(int radius)
+        {
+            if (_roundedMaskSprites.TryGetValue(radius, out var cached))
+                return cached;
+            cached = MakeRoundedRect(128, radius);
+            _roundedMaskSprites[radius] = cached;
+            return cached;
+        }
+
         public static RectTransform Box(Transform parent, string name, Vector2 anchoredPos, Vector2 size, Color color,
             bool rounded = false)
         {
@@ -305,14 +421,168 @@ namespace TapTheFrog.UI
             return rt;
         }
 
+        public static Sprite CarouselDotActiveSprite() => _carouselDotActive ??= MakeCarouselDot(true);
+        public static Sprite CarouselDotInactiveSprite() => _carouselDotInactive ??= MakeCarouselDot(false);
+
+        public static Sprite JumpFrogCardSprite()
+        {
+            if (_jumpFrogCardSprite != null)
+                return _jumpFrogCardSprite;
+            _jumpFrogCardSprite = LoadSpriteFromPngFile("jump_frog_card_frame.png");
+            return _jumpFrogCardSprite;
+        }
+
+    public readonly struct GameCardPreviewLayout
+    {
+        public readonly float Left;
+        public readonly float Top;
+        public readonly float Width;
+        public readonly float Height;
+        public readonly float FrameAspect;
+
+        public GameCardPreviewLayout(float left, float top, float width, float height, float frameW, float frameH)
+        {
+            Left = left;
+            Top = top;
+            Width = width;
+            Height = height;
+            FrameAspect = frameW / frameH;
+        }
+
+        // Measured from docs/game-card.jfif → game_card_frame_baked.png (1024×986).
+        public static GameCardPreviewLayout Default =>
+            new GameCardPreviewLayout(243f / 1024f, 257f / 986f, 556f / 1024f, 373f / 986f, 1024f, 986f);
+    }
+
+    public static GameCardPreviewLayout CardPreviewLayout => GameCardPreviewLayout.Default;
+
+        public static Sprite GameCardFrameSprite()
+        {
+            if (_gameCardFrameSprite != null)
+                return _gameCardFrameSprite;
+            _gameCardFrameSprite = LoadProcessedBakedFrameSprite()
+                                   ?? LoadGameCardFrameSprite("game_card_frame.jpg", "game_card_frame");
+            return _gameCardFrameSprite;
+        }
+
+        public static Sprite CarouselStarActiveSprite() => StarFilledSprite;
+
+        public static Sprite CarouselStarInactiveSprite() => StarEmptySprite;
+
+        public static Sprite JumpFrogLandscapeSprite()
+        {
+            if (_jumpFrogLandscapeSprite != null)
+                return _jumpFrogLandscapeSprite;
+            _jumpFrogLandscapeSprite = LoadArtSprite("jump_frog_card_background", "jump_frog_card_background.jpg")
+                                       ?? LoadSpriteFromPngFile("jump_frog_landscape.png");
+            return _jumpFrogLandscapeSprite;
+        }
+
+        /// <summary>In-card mini-game scene art (landscape only; frog layered separately for Jump the Frog).</summary>
+        public static Sprite CardPreviewSprite(string gameId)
+        {
+            if (gameId == "jump_the_frog")
+                return null;
+
+            return PondPreviewSprite();
+        }
+
+        static Sprite MakeCarouselDot(bool active)
+        {
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Clear(tex);
+            var mid = (size - 1) * 0.5f;
+
+            if (active)
+            {
+                // Orange outer ring
+                var ringR = 28f;
+                var ringInner = 20f;
+                for (var y = 0; y < size; y++)
+                for (var x = 0; x < size; x++)
+                {
+                    var dx = x - mid;
+                    var dy = y - mid;
+                    var d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d <= ringR && d >= ringInner)
+                        tex.SetPixel(x, y, new Color(1f, 0.62f, 0.12f, 1f));
+                    else if (d < ringInner)
+                    {
+                        var t = d / ringInner;
+                        var c = Color.Lerp(new Color(1f, 0.95f, 0.55f), TrophyGold, t * 0.6f);
+                        tex.SetPixel(x, y, c);
+                    }
+                }
+            }
+            else
+            {
+                var r = 10f;
+                for (var y = 0; y < size; y++)
+                for (var x = 0; x < size; x++)
+                {
+                    var dx = x - mid;
+                    var dy = y - mid;
+                    if (dx * dx + dy * dy <= r * r)
+                        tex.SetPixel(x, y, CarouselDotBrown);
+                }
+            }
+
+            tex.Apply();
+            tex.filterMode = FilterMode.Bilinear;
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        /// <summary>White title with thin black outline — carousel reference style.</summary>
+        public static Text CarouselTitle(Transform parent, string name, string content, int fontSize)
+        {
+            var outline = new Color(0.06f, 0.06f, 0.06f, 0.92f);
+            foreach (var o in new[]
+                     {
+                         new Vector2(2, -2), new Vector2(-2, -2), new Vector2(2, 2), new Vector2(-2, 2),
+                         new Vector2(0, -2), new Vector2(0, 2), new Vector2(-2, 0), new Vector2(2, 0)
+                     })
+            {
+                var edge = Text(parent, name + "Edge" + o.x + "_" + o.y, content, fontSize, outline,
+                    TextAnchor.MiddleCenter, false, false);
+                edge.rectTransform.anchoredPosition = o;
+            }
+
+            return Text(parent, name, content, fontSize, Color.white, TextAnchor.MiddleCenter, false, false);
+        }
+
+        /// <summary>Game name on the green card header band.</summary>
+        public static Text CardTitle(Transform parent, string name, string content, int fontSize = 28)
+        {
+            var outline = new Color(0.12f, 0.22f, 0.02f, 0.85f);
+            foreach (var o in new[]
+                     {
+                         new Vector2(1, -1), new Vector2(-1, -1), new Vector2(1, 1), new Vector2(-1, 1),
+                         new Vector2(0, -1), new Vector2(0, 1)
+                     })
+            {
+                var edge = Text(parent, name + "Edge" + o.x + "_" + o.y, content, fontSize, outline,
+                    TextAnchor.MiddleCenter, false, false);
+                edge.rectTransform.anchoredPosition = o;
+            }
+
+            return Text(parent, name, content, fontSize, Color.white, TextAnchor.MiddleCenter, false, false);
+        }
+
         public static RectTransform GlossyChip(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
             Vector2 size)
+        {
+            return GlossyChip(parent, name, anchor, anchoredPos, size, ChipBrown);
+        }
+
+        public static RectTransform GlossyChip(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
+            Vector2 size, Color faceColor)
         {
             var shadow = Box(parent, name + "Shadow", Vector2.zero, size + new Vector2(6, 6),
                 new Color(0, 0, 0, 0.25f), true);
             AnchorCorner(shadow, anchor, anchoredPos + new Vector2(0, -4), size + new Vector2(6, 6));
 
-            var chip = Box(parent, name, Vector2.zero, size, ChipBrown, true);
+            var chip = Box(parent, name, Vector2.zero, size, faceColor, true);
             AnchorCorner(chip, anchor, anchoredPos, size);
 
             Box(chip, "Gloss", new Vector2(0, size.y * 0.22f), new Vector2(size.x - 18, size.y * 0.38f),
@@ -575,7 +845,525 @@ namespace TapTheFrog.UI
             });
         }
 
-        static Sprite LoadSpriteFromPngFile(string fileName)
+        static Sprite LoadProcessedBakedFrameSprite()
+        {
+            var fromFile = LoadSpriteFromPngFile("game_card_frame_baked.png");
+            if (fromFile != null)
+                return fromFile;
+
+            var tex = Resources.Load<Texture2D>("Art/game_card_frame_baked");
+            if (tex != null)
+                return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+
+            return Resources.Load<Sprite>("Art/game_card_frame_baked");
+        }
+
+        static void SolidifyFrameInk(Texture2D tex)
+        {
+            var pixels = tex.GetPixels32();
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var p = pixels[i];
+                if (!IsCardInkPixel(p) && !IsFrameBezelPixel(p))
+                    continue;
+                p.a = 255;
+                pixels[i] = p;
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply();
+        }
+
+        static bool IsFrameBezelPixel(Color32 p)
+        {
+            return p.a > 200 && p.r < 90 && p.g < 110 && p.b < 70;
+        }
+
+        static Sprite LoadBakedResourceSprite(string resourceName, params string[] fileNames)
+        {
+            var sprite = LoadPngArtSprite(resourceName, fileNames);
+            return sprite;
+        }
+
+        static Sprite LoadPngArtSprite(string resourceName, params string[] fileNames)
+        {
+            foreach (var fileName in fileNames)
+            {
+                var fromFile = LoadSpriteFromPngFile(fileName);
+                if (fromFile != null)
+                    return fromFile;
+            }
+
+            var tex = Resources.Load<Texture2D>("Art/" + resourceName);
+            if (tex != null)
+            {
+                var readable = DuplicateReadable(tex);
+                return Sprite.Create(readable, new Rect(0, 0, readable.width, readable.height),
+                    new Vector2(0.5f, 0.5f), 100f);
+            }
+
+            return Resources.Load<Sprite>("Art/" + resourceName);
+        }
+
+        static Sprite LoadTrimmedStarSprite(string resourceName, string fileName)
+        {
+            Texture2D readable = null;
+            var fromFile = LoadSpriteFromPngFile(fileName);
+            if (fromFile != null)
+                readable = DuplicateReadable(fromFile.texture);
+
+            if (readable == null)
+            {
+                var imported = Resources.Load<Sprite>("Art/" + resourceName);
+                if (imported != null)
+                    readable = DuplicateReadable(imported.texture);
+            }
+
+            if (readable == null)
+            {
+                var tex = Resources.Load<Texture2D>("Art/" + resourceName);
+                if (tex != null)
+                    readable = DuplicateReadable(tex);
+            }
+
+            if (readable == null)
+                return null;
+
+            FloodFillStarBackdrop(readable);
+            DefringeTransparentPixels(readable);
+            return CreateTightSprite(readable);
+        }
+
+        static Sprite CreateTightSprite(Texture2D tex)
+        {
+            var temp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+            var cropped = CropSpriteToOpaque(temp);
+            return Sprite.Create(cropped.texture, cropped.rect, new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.Tight);
+        }
+
+        static void FloodFillStarBackdrop(Texture2D tex)
+        {
+            var w = tex.width;
+            var h = tex.height;
+            var pixels = tex.GetPixels32();
+            var visited = new bool[pixels.Length];
+            var queue = new Queue<int>();
+
+            void TryEnqueue(int x, int y)
+            {
+                if (x < 0 || y < 0 || x >= w || y >= h)
+                    return;
+                var i = y * w + x;
+                if (visited[i] || !IsStarBackdropPixel(pixels[i]))
+                    return;
+                visited[i] = true;
+                queue.Enqueue(i);
+            }
+
+            for (var x = 0; x < w; x++)
+            {
+                TryEnqueue(x, 0);
+                TryEnqueue(x, h - 1);
+            }
+
+            for (var y = 0; y < h; y++)
+            {
+                TryEnqueue(0, y);
+                TryEnqueue(w - 1, y);
+            }
+
+            while (queue.Count > 0)
+            {
+                var i = queue.Dequeue();
+                pixels[i].a = 0;
+                pixels[i].r = 0;
+                pixels[i].g = 0;
+                pixels[i].b = 0;
+                var x = i % w;
+                var y = i / w;
+                TryEnqueue(x + 1, y);
+                TryEnqueue(x - 1, y);
+                TryEnqueue(x, y + 1);
+                TryEnqueue(x, y - 1);
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply();
+        }
+
+        static bool IsStarBackdropPixel(Color32 p)
+        {
+            var max = Mathf.Max(p.r, Mathf.Max(p.g, p.b));
+            var min = Mathf.Min(p.r, Mathf.Min(p.g, p.b));
+            if (max > 200 && max - min < 40)
+                return true;
+            if (p.r > 190 && p.g > 190 && p.b > 175)
+                return true;
+            if (p.r > 180 && p.g > 150 && p.b > 110 && p.r - p.b > 25)
+                return true;
+            return p.r > 200 && p.g > 140 && p.b > 90 && p.r > p.g && p.g > p.b;
+        }
+
+        static void PremultiplyAlpha(Texture2D tex)
+        {
+            var pixels = tex.GetPixels32();
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var p = pixels[i];
+                var a = p.a / 255f;
+                p.r = (byte)Mathf.Clamp(Mathf.RoundToInt(p.r * a), 0, 255);
+                p.g = (byte)Mathf.Clamp(Mathf.RoundToInt(p.g * a), 0, 255);
+                p.b = (byte)Mathf.Clamp(Mathf.RoundToInt(p.b * a), 0, 255);
+                pixels[i] = p;
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply();
+        }
+
+        static void DefringeTransparentPixels(Texture2D tex)
+        {
+            var pixels = tex.GetPixels32();
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var p = pixels[i];
+                if (p.a > 127)
+                    continue;
+                p.a = 0;
+                p.r = 0;
+                p.g = 0;
+                p.b = 0;
+                pixels[i] = p;
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply();
+        }
+
+        static Sprite LoadKeyedSprite(params string[] fileNames)
+        {
+            foreach (var fileName in fileNames)
+            {
+                var sprite = LoadSpriteFromPngFile(fileName, true);
+                if (sprite != null)
+                    return CropSpriteToOpaque(sprite);
+            }
+
+            return null;
+        }
+
+        static Sprite LoadGameCardFrameSprite(string fileName, string resourceName)
+        {
+            Texture2D readable = null;
+            var fromFile = LoadSpriteFromPngFile(fileName);
+            if (fromFile != null)
+                readable = DuplicateReadable(fromFile.texture);
+
+            if (readable == null)
+            {
+                var tex = Resources.Load<Texture2D>("Art/" + resourceName);
+                if (tex != null)
+                    readable = DuplicateReadable(tex);
+            }
+
+            if (readable == null)
+                return null;
+
+            KeyExteriorFloodFill(readable, IsFrameExteriorPixel);
+            KeyInteriorPreviewWindow(readable);
+            SolidifyFrameInk(readable);
+            TrimFrameBottomLip(readable);
+            return Sprite.Create(readable, new Rect(0, 0, readable.width, readable.height),
+                new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        static void KeyInteriorPreviewWindow(Texture2D tex)
+        {
+            const float left = 89f / 731f;
+            const float top = 163f / 795f;
+            const float width = 554f / 731f;
+            const float height = 382f / 795f;
+            var w = tex.width;
+            var h = tex.height;
+            var x0 = Mathf.Clamp(Mathf.RoundToInt(left * w), 0, w - 1);
+            var y0 = Mathf.Clamp(Mathf.RoundToInt(top * h), 0, h - 1);
+            var x1 = Mathf.Clamp(Mathf.RoundToInt((left + width) * w), 0, w - 1);
+            var y1 = Mathf.Clamp(Mathf.RoundToInt((top + height) * h), 0, h - 1);
+            var pixels = tex.GetPixels32();
+            for (var y = y0; y <= y1; y++)
+            for (var x = x0; x <= x1; x++)
+            {
+                var i = y * w + x;
+                if (IsFrameExteriorPixel(pixels[i]))
+                    continue;
+                if (IsFrameBezelPixel(pixels[i]))
+                    continue;
+                pixels[i].a = 0;
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply();
+        }
+
+        static void TrimFrameBottomLip(Texture2D tex)
+        {
+            var w = tex.width;
+            var h = tex.height;
+            var pixels = tex.GetPixels32();
+            var maxInkY = 0;
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                if (!IsCardInkPixel(pixels[y * w + x]))
+                    continue;
+                if (y > maxInkY)
+                    maxInkY = y;
+            }
+
+            for (var y = maxInkY + 1; y < h; y++)
+            for (var x = 0; x < w; x++)
+                pixels[y * w + x].a = 0;
+
+            tex.SetPixels32(pixels);
+            tex.Apply();
+        }
+
+        static void KeyExteriorFloodFill(Texture2D tex, System.Func<Color32, bool> isBackground)
+        {
+            var w = tex.width;
+            var h = tex.height;
+            var pixels = tex.GetPixels32();
+            var exterior = new bool[pixels.Length];
+            var queue = new System.Collections.Generic.Queue<int>();
+
+            void TryEnqueue(int x, int y)
+            {
+                if (x < 0 || y < 0 || x >= w || y >= h)
+                    return;
+                var i = y * w + x;
+                if (exterior[i] || !isBackground(pixels[i]))
+                    return;
+                exterior[i] = true;
+                queue.Enqueue(i);
+            }
+
+            for (var x = 0; x < w; x++)
+            {
+                TryEnqueue(x, 0);
+                TryEnqueue(x, h - 1);
+            }
+
+            for (var y = 0; y < h; y++)
+            {
+                TryEnqueue(0, y);
+                TryEnqueue(w - 1, y);
+            }
+
+            while (queue.Count > 0)
+            {
+                var i = queue.Dequeue();
+                pixels[i].a = 0;
+                var x = i % w;
+                var y = i / w;
+                TryEnqueue(x + 1, y);
+                TryEnqueue(x - 1, y);
+                TryEnqueue(x, y + 1);
+                TryEnqueue(x, y - 1);
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply();
+        }
+
+        static void KeyExteriorWhiteFloodFill(Texture2D tex)
+        {
+            KeyExteriorFloodFill(tex, IsFrameExteriorPixel);
+        }
+
+        static bool IsFrameExteriorPixel(Color32 p)
+        {
+            var max = Mathf.Max(p.r, Mathf.Max(p.g, p.b));
+            var min = Mathf.Min(p.r, Mathf.Min(p.g, p.b));
+            var avg = (p.r + p.g + p.b) / 3;
+            if (max > 180 && max - min < 55)
+                return true;
+            return avg > 175 && max - min < 45;
+        }
+
+        static void KeyWhiteOutsideGreenBounds(Texture2D tex)
+        {
+            var w = tex.width;
+            var h = tex.height;
+            var pixels = tex.GetPixels32();
+            var minX = w;
+            var minY = h;
+            var maxX = 0;
+            var maxY = 0;
+
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var p = pixels[y * w + x];
+                if (!IsCardInkPixel(p))
+                    continue;
+                if (x < minX) minX = x;
+                if (y < minY) minY = y;
+                if (x > maxX) maxX = x;
+                if (y > maxY) maxY = y;
+            }
+
+            if (maxX <= minX)
+                return;
+
+            const int margin = 1;
+            minX = Mathf.Max(0, minX - margin);
+            minY = Mathf.Max(0, minY - margin);
+            maxX = Mathf.Min(w - 1, maxX + margin);
+            maxY = Mathf.Min(h - 1, maxY + margin);
+
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                if (x >= minX && x <= maxX && y >= minY && y <= maxY)
+                    continue;
+                var i = y * w + x;
+                if (!IsNearWhitePixel(pixels[i]))
+                    continue;
+                pixels[i].a = 0;
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply();
+        }
+
+        static bool IsCardInkPixel(Color32 p)
+        {
+            if (p.a < 16)
+                return false;
+            if (p.g > p.r + 12 && p.g > 50)
+                return true;
+            return p.r < 130 && p.g < 160 && p.b < 90;
+        }
+
+        static bool IsNearWhitePixel(Color32 p)
+        {
+            var max = Mathf.Max(p.r, Mathf.Max(p.g, p.b));
+            var min = Mathf.Min(p.r, Mathf.Min(p.g, p.b));
+            return max > 200 && max - min < 45;
+        }
+
+        static Sprite LoadArtSprite(string resourceName, params string[] fileNames)
+        {
+            foreach (var fileName in fileNames)
+            {
+                var sprite = LoadSpriteFromPngFile(fileName);
+                if (sprite != null)
+                    return sprite;
+            }
+
+            var tex = Resources.Load<Texture2D>("Art/" + resourceName);
+            if (tex == null)
+                return null;
+
+            var readable = DuplicateReadable(tex);
+            return Sprite.Create(readable, new Rect(0, 0, readable.width, readable.height),
+                new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        static Sprite LoadKeyedArtSprite(string resourceName, params string[] fileNames)
+        {
+            var keyed = LoadKeyedSprite(fileNames);
+            if (keyed != null)
+                return keyed;
+
+            var tex = Resources.Load<Texture2D>("Art/" + resourceName);
+            if (tex == null)
+                return null;
+
+            var readable = DuplicateReadable(tex);
+            KeyWhiteTransparent(readable);
+            return CropSpriteToOpaque(Sprite.Create(readable,
+                new Rect(0, 0, readable.width, readable.height), new Vector2(0.5f, 0.5f), 100f));
+        }
+
+        static Texture2D DuplicateReadable(Texture2D src)
+        {
+            var rt = RenderTexture.GetTemporary(src.width, src.height, 0, RenderTextureFormat.ARGB32);
+            Graphics.Blit(src, rt);
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false);
+            tex.ReadPixels(new Rect(0, 0, src.width, src.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+            tex.filterMode = FilterMode.Bilinear;
+            return tex;
+        }
+
+        static Sprite CropSpriteToOpaque(Sprite source)
+        {
+            var tex = source.texture;
+            if (!tex.isReadable)
+                return source;
+
+            var pixels = tex.GetPixels32();
+            var w = tex.width;
+            var h = tex.height;
+            var minX = w;
+            var minY = h;
+            var maxX = 0;
+            var maxY = 0;
+            const byte alphaMin = 24;
+
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                if (pixels[y * w + x].a < alphaMin)
+                    continue;
+                if (x < minX) minX = x;
+                if (y < minY) minY = y;
+                if (x > maxX) maxX = x;
+                if (y > maxY) maxY = y;
+            }
+
+            if (maxX <= minX || maxY <= minY)
+                return source;
+
+            var cropW = maxX - minX + 1;
+            var cropH = maxY - minY + 1;
+            if (cropW == w && cropH == h)
+                return source;
+
+            var cropped = new Texture2D(cropW, cropH, TextureFormat.RGBA32, false);
+            cropped.SetPixels(tex.GetPixels(minX, minY, cropW, cropH));
+            cropped.Apply();
+            cropped.filterMode = FilterMode.Bilinear;
+            return Sprite.Create(cropped, new Rect(0, 0, cropW, cropH), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        static void KeyWhiteTransparent(Texture2D tex)
+        {
+            var pixels = tex.GetPixels32();
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var p = pixels[i];
+                var max = Mathf.Max(p.r, Mathf.Max(p.g, p.b));
+                var min = Mathf.Min(p.r, Mathf.Min(p.g, p.b));
+                var isNearWhite = max > 200 && max - min < 40;
+                var isPaper = p.r > 190 && p.g > 190 && p.b > 175;
+                if (!isNearWhite && !isPaper)
+                    continue;
+                p.a = 0;
+                pixels[i] = p;
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply();
+        }
+
+        static Sprite LoadSpriteFromPngFile(string fileName, bool keyWhite = false)
         {
             var candidates = new[]
             {
@@ -595,8 +1383,11 @@ namespace TapTheFrog.UI
                     if (!tex.LoadImage(bytes))
                         continue;
                     tex.filterMode = FilterMode.Bilinear;
-                    return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f),
+                    if (keyWhite)
+                        KeyWhiteTransparent(tex);
+                    var sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f),
                         100f);
+                    return keyWhite ? CropSpriteToOpaque(sprite) : sprite;
                 }
                 catch
                 {
@@ -607,40 +1398,74 @@ namespace TapTheFrog.UI
             return null;
         }
 
+        static Sprite LoadSpriteFromResources(string resourcePath)
+        {
+            var sprite = Resources.Load<Sprite>(resourcePath);
+            if (sprite != null)
+                return sprite;
+
+            var tex = Resources.Load<Texture2D>(resourcePath);
+            if (tex == null)
+                return null;
+
+            return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+        }
+
         public static Sprite PondPreviewSprite()
         {
             if (_pondPreviewSprite != null)
                 return _pondPreviewSprite;
 
-            const int size = 256;
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            const int w = 450;
+            const int h = 382;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
             Clear(tex);
 
-            for (var y = 0; y < size; y++)
-            for (var x = 0; x < size; x++)
-            {
-                var t = y / (float)(size - 1);
-                var water = Color.Lerp(DarkGreen, MidGreen, t);
-                if (y > 170)
-                {
-                    var bank = Mathf.InverseLerp(170, 255, y);
-                    water = Color.Lerp(water, Highlight, bank * 0.55f);
-                }
+            var sky = new Color(0.62f, 0.84f, 0.98f);
+            var hillFar = new Color(0.98f, 0.88f, 0.45f);
+            var hillNear = new Color(0.95f, 0.78f, 0.32f);
+            var water = new Color(0.28f, 0.62f, 0.95f);
+            var waterDeep = new Color(0.18f, 0.48f, 0.82f);
 
-                tex.SetPixel(x, y, water);
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var t = y / (float)(h - 1);
+                Color c;
+                if (t < 0.42f)
+                    c = sky;
+                else if (t < 0.58f)
+                    c = Color.Lerp(hillFar, hillNear, (t - 0.42f) / 0.16f);
+                else
+                    c = Color.Lerp(water, waterDeep, (t - 0.58f) / 0.42f);
+                tex.SetPixel(x, y, c);
             }
 
-            FillEllipse(tex, 128, 78, 78, 30, Charcoal);
-            FillEllipse(tex, 128, 84, 74, 28, DarkGreen);
-            FillEllipse(tex, 128, 88, 62, 20, Lime);
+            // Rolling hills
+            for (var i = 0; i < w; i++)
+            {
+                var hillY = (int)(h * 0.52f + Mathf.Sin(i * 0.018f) * 14f + Mathf.Sin(i * 0.041f) * 8f);
+                for (var y = 0; y < hillY && y < h; y++)
+                {
+                    if (y / (float)(h - 1) >= 0.42f)
+                        continue;
+                    var t = y / (float)Mathf.Max(1, hillY);
+                    tex.SetPixel(i, y, Color.Lerp(hillNear, hillFar, t * 0.6f));
+                }
+            }
+
+            // Lily pads
+            FillEllipse(tex, 110, 300, 52, 18, new Color(0.35f, 0.68f, 0.18f));
+            FillEllipse(tex, 340, 310, 46, 16, new Color(0.32f, 0.64f, 0.16f));
+            FillEllipse(tex, 225, 318, 78, 24, new Color(0.38f, 0.72f, 0.20f));
 
             var frog = FrogSprite();
             if (frog != null && frog.texture != null)
-                BlitSprite(tex, frog, 128, 150, 170, 170);
+                BlitSprite(tex, frog, 225, 285, 200, 200);
 
             tex.Apply();
             tex.filterMode = FilterMode.Bilinear;
-            _pondPreviewSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            _pondPreviewSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
             return _pondPreviewSprite;
         }
 
@@ -855,17 +1680,34 @@ namespace TapTheFrog.UI
 
         static Sprite MakeArrowLeft()
         {
+            return MakeChevronArrow(true);
+        }
+
+        static Sprite MakeArrowRight()
+        {
+            return MakeChevronArrow(false);
+        }
+
+        static Sprite MakeChevronArrow(bool pointLeft)
+        {
             const int size = 64;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Clear(tex);
-            var col = Lime;
+            var col = RankFill;
             for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
             {
                 var cy = Mathf.Abs(y - 32);
-                var tip = 18 + cy * 0.9f;
-                if (x > tip && x < tip + 14 && cy < 22)
+                var tip = pointLeft ? 18 + cy * 0.9f : size - 18 - cy * 0.9f;
+                if (pointLeft)
+                {
+                    if (x > tip && x < tip + 14 && cy < 22)
+                        tex.SetPixel(x, y, col);
+                }
+                else if (x < tip && x > tip - 14 && cy < 22)
+                {
                     tex.SetPixel(x, y, col);
+                }
             }
 
             tex.Apply();

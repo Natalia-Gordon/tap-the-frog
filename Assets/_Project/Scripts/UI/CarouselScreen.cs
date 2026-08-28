@@ -9,9 +9,17 @@ namespace TapTheFrog.UI
 {
     public class CarouselScreen : MonoBehaviour
     {
-        const float CardSpacing = 620f;
+        const float CardWidth = 580f;
+        const float CardHeight = 640f;
+        const float CardSpacing = 760f;
         const float FocusScale = 1f;
-        const float SideScale = 0.82f;
+        const float SideScale = 0.76f;
+
+        // Layout from UiFactory.GameCardPreviewLayout (1024×986 baked frame).
+        const float TitleBandTop = 0.179f;
+        const float StarsBandTop = 0.768f;
+        const float StarSpacing = 52f;
+        const float StarSize = 52f;
 
         IReadOnlyList<MiniGameDef> _games;
         int _index = 1;
@@ -19,6 +27,8 @@ namespace TapTheFrog.UI
         Text _titleText;
         Text _starsHud;
         Text _clocksHud;
+        Image _prevArrow;
+        Image _nextArrow;
         readonly List<Image> _dots = new List<Image>();
         readonly List<RectTransform> _cards = new List<RectTransform>();
         readonly List<CanvasGroup> _cardGroups = new List<CanvasGroup>();
@@ -42,80 +52,87 @@ namespace TapTheFrog.UI
             var canvas = UiFactory.CreateCanvas("CarouselCanvas");
             canvas.transform.SetParent(transform, false);
 
-            UiFactory.GradientBackground(canvas.transform, "Bg", UiFactory.WarmBgTop, UiFactory.WarmBgBottom);
+            UiFactory.CarouselPageBackground(canvas.transform, "Bg");
             BuildSilhouettes(canvas.transform);
             BuildHud(canvas.transform);
             BuildTrack(canvas.transform);
             BuildDots(canvas.transform);
-            BuildBack(canvas.transform);
+            BuildNavBar(canvas.transform);
             Refresh(true);
         }
 
         void BuildSilhouettes(Transform parent)
         {
-            // Soft frog ghosts in the warm background, matching reference atmosphere.
-            for (var i = 0; i < 4; i++)
-            {
-                var x = -700 + i * 460;
-                var y = (i % 2 == 0) ? 80 : -60;
-                var sil = UiFactory.Box(parent, "Sil" + i, new Vector2(x, y), new Vector2(220, 220), Color.clear);
-                var img = sil.GetComponent<Image>();
-                img.sprite = UiFactory.FrogSideSprite();
-                img.color = new Color(UiFactory.Salmon.r, UiFactory.Salmon.g, UiFactory.Salmon.b, 0.12f);
-                img.preserveAspect = true;
-                sil.localEulerAngles = new Vector3(0, 0, i % 2 == 0 ? -8 : 10);
-            }
+            PlaceSilhouette(parent, "SilL1", new Vector2(-620, 40), new Vector2(260, 260), 0.11f, -12f);
+            PlaceSilhouette(parent, "SilL2", new Vector2(-480, -160), new Vector2(180, 180), 0.08f, 8f);
+            PlaceSilhouette(parent, "SilR1", new Vector2(640, 20), new Vector2(280, 280), 0.12f, 10f);
+            PlaceSilhouette(parent, "SilR2", new Vector2(470, -180), new Vector2(170, 170), 0.08f, -6f);
+        }
+
+        static void PlaceSilhouette(Transform parent, string name, Vector2 pos, Vector2 size, float alpha,
+            float zRot)
+        {
+            var sil = UiFactory.Box(parent, name, pos, size, Color.clear);
+            var img = sil.GetComponent<Image>();
+            img.sprite = UiFactory.FrogSideSprite();
+            img.color = new Color(UiFactory.Salmon.r, UiFactory.Salmon.g, UiFactory.Salmon.b, alpha * 0.85f);
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            sil.localEulerAngles = new Vector3(0, 0, zRot);
         }
 
         void BuildHud(Transform parent)
         {
-            // Clocks chip
-            var clocks = UiFactory.GlossyChip(parent, "Clocks", new Vector2(0, 1), new Vector2(28, -22),
-                new Vector2(200, 72));
-            var clockIcon = UiFactory.Box(clocks, "Icon", new Vector2(-62, 0), new Vector2(48, 48), Color.clear);
+            var clocks = UiFactory.GlossyChip(parent, "Clocks", new Vector2(0, 1), new Vector2(32, -24),
+                new Vector2(200, 72), UiFactory.CarouselBrown);
+            var clockIcon = UiFactory.Box(clocks, "Icon", new Vector2(-60, 0), new Vector2(48, 48), Color.clear);
             var cImg = clockIcon.GetComponent<Image>();
             cImg.sprite = UiFactory.ClockIconSprite;
             cImg.color = Color.white;
             cImg.preserveAspect = true;
-            _clocksHud = UiFactory.Text(UiFactory.Box(clocks, "Label", new Vector2(28, 0), new Vector2(110, 50), Color.clear),
-                "T", "x " + GameServices.Instance.Clocks.Clocks, 34, Color.white);
+            _clocksHud = UiFactory.Text(
+                UiFactory.Box(clocks, "Label", new Vector2(26, 0), new Vector2(110, 50), Color.clear),
+                "ClocksText", "× " + GameServices.Instance.Clocks.Clocks, 34, Color.white);
 
-            // Title
-            var titleBox = UiFactory.Box(parent, "Title", new Vector2(0, 430), new Vector2(900, 90), Color.clear);
-            _titleText = UiFactory.Text(titleBox, "TitleText", "Jump the Frog", 56, Color.white,
-                TextAnchor.MiddleCenter, true);
+            var titleRoot = UiFactory.Box(parent, "Title", new Vector2(0, 390), new Vector2(820, 72), Color.clear);
+            titleRoot.gameObject.SetActive(false);
+            _titleText = null;
 
-            // Stars chip
-            var stars = UiFactory.GlossyChip(parent, "Stars", new Vector2(1, 1), new Vector2(-100, -22),
-                new Vector2(170, 72));
-            _starsHud = UiFactory.Text(UiFactory.Box(stars, "Label", new Vector2(-16, 0), new Vector2(100, 50), Color.clear),
-                "S",
+            var stars = UiFactory.GlossyChip(parent, "Stars", new Vector2(1, 1), new Vector2(-96, -24),
+                new Vector2(170, 72), UiFactory.CarouselBrown);
+            _starsHud = UiFactory.Text(
+                UiFactory.Box(stars, "Label", new Vector2(-16, 0), new Vector2(100, 50), Color.clear),
+                "StarsText",
                 GameServices.Instance.Progress.TotalStars + "/" + GameServices.Instance.Progress.MaxStars,
-                30, Color.white);
+                32, Color.white);
             var starIcon = UiFactory.Box(stars, "StarIcon", new Vector2(52, 0), new Vector2(44, 44), Color.clear);
             var sImg = starIcon.GetComponent<Image>();
             sImg.sprite = UiFactory.StarFilledSprite;
             sImg.color = Color.white;
             sImg.preserveAspect = true;
 
-            // Close
-            var close = UiFactory.Button(parent, "Close", Vector2.zero, new Vector2(64, 64), UiFactory.CloseBlue, "X",
-                32, true);
-            UiFactory.AnchorCorner(close.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(-22, -24),
-                new Vector2(64, 64));
+            var close = UiFactory.RoundBadgeButton(parent, "Close", new Vector2(1, 1), new Vector2(-24, -20),
+                new Vector2(60, 60), UiFactory.CarouselCloseBlue, "X", 28);
             close.onClick.AddListener(() => GameFlow.Instance.ShowHub());
         }
 
         void BuildTrack(Transform parent)
         {
-            var viewport = UiFactory.Box(parent, "Viewport", new Vector2(0, 20), new Vector2(1600, 680), Color.clear);
-            viewport.gameObject.AddComponent<RectMask2D>();
+            var go = new GameObject("Viewport", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var viewport = go.GetComponent<RectTransform>();
+            viewport.anchorMin = new Vector2(0f, 0.5f);
+            viewport.anchorMax = new Vector2(1f, 0.5f);
+            viewport.pivot = new Vector2(0.5f, 0.5f);
+            viewport.anchoredPosition = new Vector2(0f, -20f);
+            viewport.sizeDelta = new Vector2(0f, 760f);
+            go.AddComponent<RectMask2D>();
 
             _track = new GameObject("Track", typeof(RectTransform)).GetComponent<RectTransform>();
             _track.SetParent(viewport, false);
             UiFactory.Stretch(_track);
 
-            var drag = viewport.gameObject.AddComponent<CarouselDrag>();
+            var drag = go.AddComponent<CarouselDrag>();
             drag.Owner = this;
 
             for (var i = 0; i < _games.Count; i++)
@@ -124,108 +141,229 @@ namespace TapTheFrog.UI
 
         RectTransform CreateCard(Transform parent, MiniGameDef def)
         {
-            // Drop shadow under card
-            var root = UiFactory.Box(parent, "Card_" + def.id, Vector2.zero, new Vector2(560, 600), Color.clear);
+            return CreateGenericCard(parent, def);
+        }
+
+        RectTransform CreateGenericCard(Transform parent, MiniGameDef def)
+        {
+            var root = UiFactory.Empty(parent, "Card_" + def.id, Vector2.zero, new Vector2(CardWidth, CardHeight));
+            root.gameObject.AddComponent<RectMask2D>();
             var group = root.gameObject.AddComponent<CanvasGroup>();
             _cardGroups.Add(group);
 
-            var shadow = UiFactory.Box(root, "Shadow", new Vector2(0, -14), new Vector2(540, 560),
-                new Color(0f, 0f, 0f, 0.28f), true);
+            var layout = UiFactory.CardPreviewLayout;
+            var frameSprite = UiFactory.GameCardFrameSprite();
+            var frameAspect = frameSprite != null && frameSprite.rect.height > 0
+                ? frameSprite.rect.width / frameSprite.rect.height
+                : layout.FrameAspect;
 
-            // Thick lime frame (glossy plastic look)
-            var frame = UiFactory.Box(root, "Frame", Vector2.zero, new Vector2(540, 580), UiFactory.LimeBorder, true);
-            var frameDark = UiFactory.Box(frame, "FrameInset", new Vector2(0, -4), new Vector2(500, 540),
-                UiFactory.LimeBorderDark, true);
-            var frameFace = UiFactory.Box(frame, "FrameFace", new Vector2(0, 4), new Vector2(500, 530),
-                UiFactory.LimeBorder, true);
+            var frameW = CardWidth;
+            var frameH = CardWidth / frameAspect;
 
-            // Top gloss highlight on border
-            UiFactory.Box(frameFace, "Gloss", new Vector2(0, 220), new Vector2(420, 50),
-                new Color(1f, 1f, 1f, 0.28f), true);
+            var frameRoot = UiFactory.Empty(root, "Frame", Vector2.zero, new Vector2(frameW, frameH));
 
-            // Preview window
-            var previewFrame = UiFactory.Box(frameFace, "PreviewFrame", new Vector2(0, 55), new Vector2(430, 360),
-                UiFactory.SkyBlue, true);
-            var preview = UiFactory.Box(previewFrame, "Preview", Vector2.zero, new Vector2(400, 330), Color.white,
-                true);
-            var pImg = preview.GetComponent<Image>();
-            pImg.sprite = UiFactory.PondPreviewSprite();
-            pImg.color = Color.white;
-            pImg.preserveAspect = true;
+            var previewW = frameW * layout.Width;
+            var previewH = frameH * layout.Height;
+            var previewX = (layout.Left + layout.Width * 0.5f - 0.5f) * frameW;
+            var previewY = frameH * 0.5f - (layout.Top + layout.Height * 0.5f) * frameH;
+            var preview = UiFactory.Empty(frameRoot, "Preview", new Vector2(previewX, previewY),
+                new Vector2(previewW, previewH));
+            preview.gameObject.AddComponent<RectMask2D>();
 
-            // Tint preview slightly by game accent
-            var accentWash = UiFactory.Box(preview, "Wash", new Vector2(0, -110), new Vector2(400, 90),
-                new Color(def.accentColor.r, def.accentColor.g, def.accentColor.b, 0.15f), true);
+            if (def.id == "jump_the_frog")
+                BuildJumpFrogPreview(preview, def);
+            else
+                BuildGenericPreview(preview, def);
 
-            // Star row (recessed slots)
-            var starsRow = UiFactory.Box(frameFace, "Stars", new Vector2(0, -215), new Vector2(420, 70), Color.clear);
+            var frameOverlay = UiFactory.Empty(frameRoot, "FrameOverlay", Vector2.zero, new Vector2(frameW, frameH));
+            var frameImg = frameOverlay.gameObject.AddComponent<Image>();
+            frameImg.sprite = frameSprite;
+            frameImg.preserveAspect = false;
+            frameImg.type = Image.Type.Simple;
+            frameImg.raycastTarget = false;
+            frameImg.canvasRenderer.cullTransparentMesh = true;
+
+            var titleY = frameH * 0.5f - TitleBandTop * frameH;
+            var titleBand = UiFactory.Empty(frameRoot, "TitleBand", new Vector2(0, titleY),
+                new Vector2(frameW * 0.72f, 44));
+            UiFactory.CardTitle(titleBand, "Title", def.title, 24);
+
+            var starsY = frameH * 0.5f - StarsBandTop * frameH;
+            var starsRow = UiFactory.Empty(frameRoot, "Stars", new Vector2(0, starsY),
+                new Vector2(StarSpacing * 4f, StarSize + 4));
+
             var earned = GameServices.Instance.Progress.GetStars(def.id);
             for (var s = 0; s < 5; s++)
             {
-                var slot = UiFactory.Box(starsRow, "Slot" + s, new Vector2((s - 2) * 72f, 0), new Vector2(62, 62),
-                    new Color(UiFactory.Charcoal.r, UiFactory.Charcoal.g, UiFactory.Charcoal.b, 0.85f), true);
-                var star = UiFactory.Box(slot, "Star", Vector2.zero, new Vector2(52, 52), Color.clear);
-                var img = star.GetComponent<Image>();
-                img.sprite = s < earned ? UiFactory.StarFilledSprite : UiFactory.StarEmptySprite;
-                img.color = Color.white;
-                img.preserveAspect = true;
+                UiFactory.SpriteGraphic(starsRow, "Star" + s, new Vector2((s - 2) * StarSpacing, 0),
+                    new Vector2(StarSize, StarSize),
+                    s < earned ? UiFactory.StarFilledSprite : UiFactory.StarEmptySprite,
+                    true);
             }
 
             if (!def.isAvailable)
             {
-                var lockOverlay = UiFactory.Box(frameFace, "Lock", Vector2.zero, new Vector2(500, 530),
-                    new Color(0, 0, 0, 0.4f), true);
-                UiFactory.Text(lockOverlay, "Soon", "Coming soon", 36, Color.white, TextAnchor.MiddleCenter, true);
+                var lockOverlay = UiFactory.Empty(preview, "Lock", Vector2.zero, preview.sizeDelta);
+                var lockImg = lockOverlay.gameObject.AddComponent<Image>();
+                lockImg.color = new Color(0, 0, 0, 0.5f);
+                lockImg.raycastTarget = false;
+                UiFactory.Text(lockOverlay, "Soon", "Coming soon", 28, Color.white, TextAnchor.MiddleCenter, true);
             }
             else
             {
-                // Whole card is tappable (matches reference — no separate PLAY chip)
-                var hit = frameFace.gameObject.AddComponent<Button>();
+                var hit = frameOverlay.gameObject.AddComponent<Button>();
                 var colors = hit.colors;
-                colors.highlightedColor = new Color(1f, 1f, 1f, 0.15f);
-                colors.pressedColor = new Color(0.9f, 0.9f, 0.9f, 0.2f);
-                colors.colorMultiplier = 1f;
+                colors.highlightedColor = new Color(1f, 1f, 1f, 0.08f);
+                colors.pressedColor = new Color(0.92f, 0.92f, 0.92f, 0.12f);
                 hit.colors = colors;
-                hit.targetGraphic = frameFace.GetComponent<Image>();
+                hit.targetGraphic = frameImg;
                 var captured = def;
                 hit.onClick.AddListener(() =>
                 {
                     if (_dragging)
                         return;
-                    GameServices.Instance.Audio.PlayClick();
-                    GameFlow.Instance.PlaySelected(captured);
+                    PlayGame(captured);
                 });
             }
 
             return root;
         }
 
-        void BuildDots(Transform parent)
+        static void BuildJumpFrogPreview(RectTransform preview, MiniGameDef def)
         {
-            var row = UiFactory.Box(parent, "Dots", new Vector2(40, -430), new Vector2(700, 36), Color.clear);
-            var count = Mathf.Max(_games.Count, 8);
-            for (var i = 0; i < count; i++)
+            var pw = preview.sizeDelta.x;
+            var ph = preview.sizeDelta.y;
+            const float refPw = 315f;
+            const float refPh = 211f;
+            const float refFrogSize = 120f;
+            var scale = ph / refPh;
+
+            var sprite = UiFactory.JumpFrogLandscapeSprite();
+            var landscape = UiFactory.SpriteGraphic(preview, "Landscape", Vector2.zero, Vector2.zero, sprite, false);
+            StretchPreviewFill(landscape.rectTransform);
+
+            const float lilyNormX = 0.498f;
+            const float lilySitNormY = 0.740f;
+            var frogSize = refFrogSize * scale;
+
+            var frogX = (lilyNormX - 0.5f) * pw + 20f * (pw / refPw);
+            var padSurfaceY = (0.5f - lilySitNormY) * ph;
+            var frogY = padSurfaceY + frogSize * 0.5f - 20f * scale;
+
+            UiFactory.SpriteGraphic(preview, "Frog", new Vector2(frogX, frogY), new Vector2(frogSize, frogSize),
+                UiFactory.FrogSprite());
+        }
+
+        static void StretchToParent(RectTransform rt)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            rt.anchoredPosition = Vector2.zero;
+        }
+
+        static void StretchPreviewFill(RectTransform rt)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(-3f, -3f);
+            rt.offsetMax = new Vector2(3f, 3f);
+            rt.anchoredPosition = Vector2.zero;
+            var img = rt.GetComponent<Image>();
+            if (img != null)
             {
-                var x = (i - (count - 1) * 0.5f) * 34f;
-                var dot = UiFactory.Box(row, "D" + i, new Vector2(x, 0), new Vector2(18, 18),
-                    UiFactory.Charcoal, true);
-                _dots.Add(dot.GetComponent<Image>());
+                img.preserveAspect = false;
+                img.type = Image.Type.Simple;
             }
         }
 
-        void BuildBack(Transform parent)
+        static void BuildGenericPreview(RectTransform preview, MiniGameDef def)
         {
-            var back = UiFactory.GlossyChip(parent, "Back", new Vector2(0, 0), new Vector2(28, 28),
-                new Vector2(110, 100));
-            var arrow = UiFactory.Box(back, "Arrow", Vector2.zero, new Vector2(70, 70), Color.clear);
-            var img = arrow.GetComponent<Image>();
-            img.sprite = UiFactory.ArrowLeftSprite;
+            var backdrop = UiFactory.Empty(preview, "Backdrop", Vector2.zero, preview.sizeDelta);
+            var backdropImg = backdrop.gameObject.AddComponent<Image>();
+            backdropImg.color = new Color(0.22f, 0.20f, 0.18f, 1f);
+            backdropImg.raycastTarget = false;
+            StretchToParent(backdrop);
+
+            if (def.preview != null)
+            {
+                var art = UiFactory.SpriteGraphic(preview, "Art", Vector2.zero, Vector2.zero, def.preview, false);
+                StretchPreviewFill(art.rectTransform);
+            }
+            else
+            {
+                UiFactory.SpriteGraphic(preview, "Frog", Vector2.zero,
+                    preview.sizeDelta * 0.58f, UiFactory.FrogSprite());
+            }
+        }
+
+        void BuildDots(Transform parent)
+        {
+            var row = UiFactory.Box(parent, "Dots", new Vector2(0, -410), new Vector2(1200, 40), Color.clear);
+            for (var i = 0; i < _games.Count; i++)
+            {
+                var x = (i - (_games.Count - 1) * 0.5f) * 36f;
+                var dotGo = UiFactory.Box(row, "D" + i, new Vector2(x, 0), new Vector2(32, 32), Color.clear);
+                var img = dotGo.GetComponent<Image>();
+                img.sprite = UiFactory.CarouselDotInactiveSprite();
+                img.color = Color.white;
+                img.preserveAspect = true;
+                _dots.Add(img);
+            }
+        }
+
+        void BuildNavBar(Transform parent)
+        {
+            _prevArrow = BuildNavButton(parent, "Prev", new Vector2(0, 0), new Vector2(36, 36),
+                UiFactory.ArrowLeftSprite, () => Navigate(-1));
+            _nextArrow = BuildNavButton(parent, "Next", new Vector2(1, 0), new Vector2(-36, 36),
+                UiFactory.ArrowRightSprite, () => Navigate(1));
+        }
+
+        Image BuildNavButton(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos, Sprite arrow,
+            UnityEngine.Events.UnityAction onClick)
+        {
+            var chip = UiFactory.GlossyChip(parent, name, anchor, anchoredPos, new Vector2(108, 96),
+                UiFactory.CarouselBrown);
+            var arrowBox = UiFactory.Box(chip, "Arrow", Vector2.zero, new Vector2(68, 68), Color.clear);
+            var img = arrowBox.GetComponent<Image>();
+            img.sprite = arrow;
             img.color = Color.white;
             img.preserveAspect = true;
 
-            var btn = back.gameObject.AddComponent<Button>();
-            btn.targetGraphic = back.GetComponent<Image>();
-            btn.onClick.AddListener(() => GameFlow.Instance.ShowHub());
+            var btn = chip.gameObject.AddComponent<Button>();
+            btn.targetGraphic = chip.GetComponent<Image>();
+            btn.onClick.AddListener(() =>
+            {
+                GameServices.Instance.Audio.PlayClick();
+                onClick();
+            });
+            return img;
+        }
+
+        void Navigate(int delta)
+        {
+            var next = Mathf.Clamp(_index + delta, 0, _games.Count - 1);
+            if (next == _index)
+                return;
+            _index = next;
+            Refresh(false);
+        }
+
+        void PlayGame(MiniGameDef def)
+        {
+            if (def == null || !def.isAvailable)
+                return;
+            GameServices.Instance.Audio.PlayClick();
+            GameFlow.Instance.PlaySelected(def);
+        }
+
+        void PlayCurrentSelection()
+        {
+            if (_dragging || _games == null || _games.Count == 0)
+                return;
+            PlayGame(_games[_index]);
         }
 
         public void BeginDrag(float screenX)
@@ -262,7 +400,7 @@ namespace TapTheFrog.UI
             _index = Mathf.Clamp(_index, 0, _games.Count - 1);
             var def = _games[_index];
             if (_titleText != null)
-                _titleText.text = def.title;
+                UiFactory.SetText(_titleText, def.title);
 
             _snapX = -_index * CardSpacing;
             if (instant && _track != null)
@@ -275,18 +413,25 @@ namespace TapTheFrog.UI
                 var scale = dist == 0 ? FocusScale : SideScale;
                 _cards[i].localScale = Vector3.one * scale;
                 if (i < _cardGroups.Count)
-                    _cardGroups[i].alpha = dist == 0 ? 1f : 0.92f;
+                    _cardGroups[i].alpha = dist == 0 ? 1f : 0.88f;
             }
 
             for (var i = 0; i < _dots.Count; i++)
             {
                 var active = i == _index;
-                _dots[i].color = active ? UiFactory.Salmon : UiFactory.Silver;
-                _dots[i].rectTransform.sizeDelta = active ? new Vector2(26, 26) : new Vector2(16, 16);
+                _dots[i].sprite = active
+                    ? UiFactory.CarouselDotActiveSprite()
+                    : UiFactory.CarouselDotInactiveSprite();
+                _dots[i].rectTransform.sizeDelta = active ? new Vector2(34, 34) : new Vector2(22, 22);
             }
 
+            if (_prevArrow != null)
+                _prevArrow.color = _index > 0 ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+            if (_nextArrow != null)
+                _nextArrow.color = _index < _games.Count - 1 ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+
             if (_clocksHud != null)
-                _clocksHud.text = "x " + GameServices.Instance.Clocks.Clocks;
+                _clocksHud.text = "× " + GameServices.Instance.Clocks.Clocks;
             if (_starsHud != null)
                 _starsHud.text = GameServices.Instance.Progress.TotalStars + "/" +
                                  GameServices.Instance.Progress.MaxStars;
@@ -312,12 +457,35 @@ namespace TapTheFrog.UI
 
             if (!_dragging)
             {
+#if UNITY_STANDALONE || UNITY_EDITOR
+                HandleKeyboardNavigation();
+#endif
                 var pos = _track.anchoredPosition;
                 pos.x = Mathf.Lerp(pos.x, _snapX, Time.deltaTime * 12f);
                 _track.anchoredPosition = pos;
                 UpdateCardMotionVisuals();
             }
         }
+
+#if UNITY_STANDALONE || UNITY_EDITOR
+        void HandleKeyboardNavigation()
+        {
+            if (Input.GetKeyDown(KeyCode.LeftArrow))
+            {
+                GameServices.Instance.Audio.PlayClick();
+                Navigate(-1);
+            }
+            else if (Input.GetKeyDown(KeyCode.RightArrow))
+            {
+                GameServices.Instance.Audio.PlayClick();
+                Navigate(1);
+            }
+            if (UiKeyboard.SubmitPressedThisFrame())
+            {
+                PlayCurrentSelection();
+            }
+        }
+#endif
     }
 
     public class CarouselDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler

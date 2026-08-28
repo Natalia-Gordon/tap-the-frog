@@ -6,6 +6,8 @@ namespace TapTheFrog.UI
 {
     public class SplashScreen : MonoBehaviour
     {
+        Button _playButton;
+
         void Start()
         {
             var canvas = UiFactory.CreateCanvas("SplashCanvas");
@@ -29,11 +31,22 @@ namespace TapTheFrog.UI
             if (label != null)
                 label.color = Color.white;
 
-            play.onClick.AddListener(() =>
-            {
-                GameServices.Instance.Audio.PlayClick();
-                GameFlow.Instance.ShowHub();
-            });
+            _playButton = play;
+            play.onClick.AddListener(OnPlay);
+            var kb = play.gameObject.AddComponent<KeyboardSubmitListener>();
+            kb.Init(play);
+            Invoke(nameof(FocusPlay), 0.1f);
+        }
+
+        void FocusPlay()
+        {
+            UiKeyboard.FocusSelectable(_playButton);
+        }
+
+        void OnPlay()
+        {
+            GameServices.Instance.Audio.PlayClick();
+            GameFlow.Instance.ShowHub();
         }
     }
 }

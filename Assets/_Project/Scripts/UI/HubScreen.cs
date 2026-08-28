@@ -140,11 +140,15 @@ namespace TapTheFrog.UI
             var img = frogBtn.GetComponent<Image>();
             UiFactory.BindFrogHover(frogBtn, img);
 
-            frogBtn.onClick.AddListener(() =>
-            {
-                GameServices.Instance.Audio.PlayClick();
-                GameFlow.Instance.ShowCarousel();
-            });
+            frogBtn.onClick.AddListener(OnFrogClick);
+            var kb = frogBtn.gameObject.AddComponent<KeyboardSubmitListener>();
+            kb.Init(frogBtn, () => _settingsRoot == null && _dailyRoot == null && _achievementsRoot == null);
+        }
+
+        void OnFrogClick()
+        {
+            GameServices.Instance.Audio.PlayClick();
+            GameFlow.Instance.ShowCarousel();
         }
 
         void BuildBottomBar(Transform parent)
