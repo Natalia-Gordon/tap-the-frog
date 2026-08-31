@@ -4,6 +4,7 @@ import os
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(BASE, "Assets", "_Project", "Resources", "Art")
+STREAMING = os.path.join(BASE, "Assets", "StreamingAssets")
 
 
 def flood_punch(px, w, h, seed_fn, punch_fn):
@@ -24,6 +25,36 @@ def flood_punch(px, w, h, seed_fn, punch_fn):
                 continue
             nr, ng, nb, na = px[nx, ny]
             if not punch_fn(nr, ng, nb, na):
+                continue
+            seen.add((nx, ny))
+            q.append((nx, ny))
+    return seen
+
+
+def flood_punch_from_border(px, w, h, punch_fn):
+    """Remove backdrop connected to the image border only — keeps interior white gloss."""
+    seen = set()
+    q = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            if punch_fn(*px[x, y]):
+                seen.add((x, y))
+                q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if (x, y) in seen:
+                continue
+            if punch_fn(*px[x, y]):
+                seen.add((x, y))
+                q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        if punch_fn(*px[x, y]):
+            px[x, y] = (0, 0, 0, 0)
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if nx < 0 or ny < 0 or nx >= w or ny >= h or (nx, ny) in seen:
+                continue
+            if not punch_fn(*px[nx, ny]):
                 continue
             seen.add((nx, ny))
             q.append((nx, ny))
@@ -201,11 +232,69 @@ def process_game_card():
 def is_star_backdrop(r, g, b, a):
     if a < 20:
         return True
-    if abs(r - g) < 18 and abs(g - b) < 18 and 90 < r < 245:
+    # Checkerboard / gray matte around the art.
+    if abs(r - g) < 18 and abs(g - b) < 18 and 55 < r < 245:
         return True
+    # Near-white page background (not the glossy highlight — that is punched
+    # only when connected to the image border).
     if r > 240 and g > 240 and b > 240:
         return True
     return False
+
+
+def fill_star_highlight_holes(px, w, h):
+    """Fill transparent pockets inside the star (punched white gloss) with white shading."""
+    # Collect closed transparent components that do not touch the image border.
+    visited = [[False] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            if visited[y][x] or px[x, y][3] >= 20:
+                continue
+            q = deque([(x, y)])
+            visited[y][x] = True
+            cells = []
+            touches_border = False
+            while q:
+                cx, cy = q.popleft()
+                cells.append((cx, cy))
+                if cx == 0 or cy == 0 or cx == w - 1 or cy == h - 1:
+                    touches_border = True
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if nx < 0 or ny < 0 or nx >= w or ny >= h or visited[ny][nx]:
+                        continue
+                    if px[nx, ny][3] >= 20:
+                        continue
+                    visited[ny][nx] = True
+                    q.append((nx, ny))
+            if touches_border or len(cells) < 2:
+                continue
+
+            # Sample nearby opaque highlight / body color for fill.
+            samples = []
+            for cx, cy in cells:
+                for nx, ny in (
+                    (cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1),
+                    (cx + 2, cy), (cx - 2, cy), (cx, cy + 2), (cx, cy - 2),
+                ):
+                    if nx < 0 or ny < 0 or nx >= w or ny >= h:
+                        continue
+                    r, g, b, a = px[nx, ny]
+                    if a < 200:
+                        continue
+                    samples.append((r, g, b))
+            if not samples:
+                fill = (255, 252, 240, 255)
+            else:
+                # Prefer brightest samples (gloss) when available.
+                samples.sort(key=lambda c: c[0] + c[1] + c[2], reverse=True)
+                top = samples[: max(1, len(samples) // 4)]
+                fr = sum(c[0] for c in top) // len(top)
+                fg = sum(c[1] for c in top) // len(top)
+                fb = sum(c[2] for c in top) // len(top)
+                fill = (fr, fg, fb, 255)
+
+            for cx, cy in cells:
+                px[cx, cy] = fill
 
 
 def process_star(src_name, dst_name):
@@ -213,11 +302,10 @@ def process_star(src_name, dst_name):
     w, h = im.size
     px = im.load()
 
-    flood_punch(
-        px, w, h,
-        lambda r, g, b, a: is_star_backdrop(r, g, b, 255),
-        lambda r, g, b, a: is_star_backdrop(r, g, b, 255),
-    )
+    # Border-only punch keeps the white glossy highlight on the star face.
+    flood_punch_from_border(px, w, h, lambda r, g, b, a: is_star_backdrop(r, g, b, 255))
+    fill_star_highlight_holes(px, w, h)
+    remove_white_edge_fringe(px, w, h, passes=3)
 
     minx, miny, maxx, maxy = w, h, 0, 0
     for y in range(h):
@@ -231,10 +319,503 @@ def process_star(src_name, dst_name):
     cropped = im.crop((minx, miny, maxx + 1, maxy + 1))
     out = os.path.join(ART, dst_name)
     cropped.save(out, "PNG")
+    os.makedirs(STREAMING, exist_ok=True)
+    cropped.save(os.path.join(STREAMING, dst_name), "PNG")
     print(f"star {src_name} -> {dst_name} {cropped.size}")
+
+
+def is_button_backdrop(r, g, b, a):
+    if a < 20:
+        return True
+    # Light and dark checkerboard squares (~65–144 in source art).
+    if abs(r - g) < 18 and abs(g - b) < 18 and 55 < r < 245:
+        return True
+    if r > 240 and g > 240 and b > 240:
+        return True
+    return False
+
+
+def remove_white_edge_fringe(px, w, h, passes=6):
+    """Punch cream/peach halo from white-bg AA (keeps interior gloss + brown outline)."""
+    def is_pale_fringe(r, g, b):
+        luma = (r + g + b) / 3.0
+        # Dark brown stroke stays; pale AA against white goes.
+        if luma < 122:
+            return False
+        if r < 150:
+            return False
+        if g < 110 and b < 85:
+            return False
+        return True
+
+    for _ in range(passes):
+        to_clear = []
+        for y in range(h):
+            for x in range(w):
+                r, g, b, a = px[x, y]
+                if a < 20 or not is_pale_fringe(r, g, b):
+                    continue
+                touches_clear = False
+                for dy in (-2, -1, 0, 1, 2):
+                    for dx in (-2, -1, 0, 1, 2):
+                        if dx == 0 and dy == 0:
+                            continue
+                        nx, ny = x + dx, y + dy
+                        if nx < 0 or ny < 0 or nx >= w or ny >= h or px[nx, ny][3] < 40:
+                            touches_clear = True
+                            break
+                    if touches_clear:
+                        break
+                if touches_clear:
+                    to_clear.append((x, y))
+        for x, y in to_clear:
+            px[x, y] = (0, 0, 0, 0)
+
+
+def _opaque_components(px, w, h, min_pixels=500):
+    visited = [[False] * w for _ in range(h)]
+    comps = []
+    for y in range(h):
+        for x in range(w):
+            if visited[y][x] or px[x, y][3] < 20:
+                continue
+            q = deque([(x, y)])
+            visited[y][x] = True
+            minx = maxx = x
+            miny = maxy = y
+            count = 0
+            while q:
+                cx, cy = q.popleft()
+                count += 1
+                minx = min(minx, cx)
+                maxx = max(maxx, cx)
+                miny = min(miny, cy)
+                maxy = max(maxy, cy)
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if nx < 0 or ny < 0 or nx >= w or ny >= h or visited[ny][nx]:
+                        continue
+                    if px[nx, ny][3] < 20:
+                        continue
+                    visited[ny][nx] = True
+                    q.append((nx, ny))
+            if count >= min_pixels:
+                comps.append((minx, miny, maxx, maxy, count))
+    comps.sort(key=lambda c: c[0])
+    return comps
+
+
+def _crop_to_shared_canvas(im, boxes):
+    """Crop each box and pad onto identical transparent canvases sized to the max extents."""
+    widths = [maxx - minx + 1 for minx, miny, maxx, maxy, _ in boxes]
+    heights = [maxy - miny + 1 for minx, miny, maxx, maxy, _ in boxes]
+    cw, ch = max(widths), max(heights)
+    outs = []
+    for minx, miny, maxx, maxy, _ in boxes:
+        crop = im.crop((minx, miny, maxx + 1, maxy + 1))
+        canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        ox = (cw - crop.size[0]) // 2
+        oy = (ch - crop.size[1]) // 2
+        canvas.paste(crop, (ox, oy), crop)
+        outs.append(canvas)
+    return outs
+
+
+def process_jump_button(src_name, dst_name):
+    im = Image.open(os.path.join(BASE, "docs", src_name)).convert("RGBA")
+    w, h = im.size
+    px = im.load()
+
+    flood_punch_from_border(px, w, h, lambda r, g, b, a: is_button_backdrop(r, g, b, 255))
+    remove_white_edge_fringe(px, w, h)
+
+    minx, miny, maxx, maxy = w, h, 0, 0
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a > 20 and not is_button_backdrop(r, g, b, a):
+                minx = min(minx, x)
+                miny = min(miny, y)
+                maxx = max(maxx, x)
+                maxy = max(maxy, y)
+
+    cropped = im.crop((minx, miny, maxx + 1, maxy + 1))
+    out = os.path.join(ART, dst_name)
+    cropped.save(out, "PNG")
+    os.makedirs(STREAMING, exist_ok=True)
+    cropped.save(os.path.join(STREAMING, dst_name), "PNG")
+    print(f"button {src_name} -> {dst_name} {cropped.size}")
+
+
+def process_jump_buttons_pair():
+    """Split docs/jump-buttons.jfif into matched one/double PNGs (same canvas size)."""
+    im = Image.open(os.path.join(BASE, "docs", "jump-buttons.jfif")).convert("RGBA")
+    w, h = im.size
+    px = im.load()
+
+    # Border-only punch keeps the white glossy highlight inside each button.
+    flood_punch_from_border(px, w, h, lambda r, g, b, a: is_button_backdrop(r, g, b, 255))
+    remove_white_edge_fringe(px, w, h)
+
+    comps = _opaque_components(px, w, h)
+    if len(comps) < 2:
+        raise RuntimeError(f"expected 2 jump buttons in jump-buttons.jfif, found {len(comps)}")
+
+    one, double = _crop_to_shared_canvas(im, comps[:2])
+    os.makedirs(STREAMING, exist_ok=True)
+    for name, img in (("button_jump_one.png", one), ("button_jump_double.png", double)):
+        ipx = img.load()
+        remove_white_edge_fringe(ipx, img.size[0], img.size[1])
+        img.save(os.path.join(ART, name), "PNG")
+        img.save(os.path.join(STREAMING, name), "PNG")
+        print(f"button jump-buttons.jfif -> {name} {img.size}")
+
+
+def process_lily_pad():
+    im = Image.open(os.path.join(BASE, "docs", "lili_pad.jfif")).convert("RGBA")
+    w, h = im.size
+    px = im.load()
+
+    flood_punch_from_border(px, w, h, lambda r, g, b, a: is_button_backdrop(r, g, b, 255))
+    remove_white_edge_fringe(px, w, h, passes=4)
+
+    minx, miny, maxx, maxy = w, h, 0, 0
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] > 20:
+                minx = min(minx, x)
+                miny = min(miny, y)
+                maxx = max(maxx, x)
+                maxy = max(maxy, y)
+
+    cropped = im.crop((minx, miny, maxx + 1, maxy + 1))
+    name = "lily_pad.png"
+    cropped.save(os.path.join(ART, name), "PNG")
+    os.makedirs(STREAMING, exist_ok=True)
+    cropped.save(os.path.join(STREAMING, name), "PNG")
+    print(f"lily lili_pad.jfif -> {name} {cropped.size}")
+
+
+def _fill_rect_from_neighbors(im, box, sample_box):
+    """Paint box using average color sampled from sample_box (simple UI wipe)."""
+    px = im.load()
+    sx0, sy0, sx1, sy1 = sample_box
+    samples = []
+    for y in range(sy0, sy1):
+        for x in range(sx0, sx1):
+            r, g, b, a = px[x, y]
+            samples.append((r, g, b))
+    if not samples:
+        fill = (120, 180, 220, 255)
+    else:
+        fr = sum(c[0] for c in samples) // len(samples)
+        fg = sum(c[1] for c in samples) // len(samples)
+        fb = sum(c[2] for c in samples) // len(samples)
+        fill = (fr, fg, fb, 255)
+    x0, y0, x1, y1 = box
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            px[x, y] = fill
+
+
+def process_jump_game_bg():
+    """Bake landscape plate + floating cloud sprites from docs/."""
+    docs = os.path.join(BASE, "docs")
+    src = _first_existing(
+        docs,
+        (
+            "jump-the-frog-background-basic.jfif",
+            "jump-the-frog-background.jfif",
+            "jump-the-frog-background.jpg",
+            "jump-the-frog-background.png",
+            "24646.jpg",
+        ),
+    )
+    if src is None:
+        print("jump game bg: no full background source in docs/")
+    else:
+        im = Image.open(src).convert("RGBA")
+        im = _crop_near_white_border(im)
+        im = _cap_max_side(im, 2048)
+        _save_art_png(im, "jump_game_bg.png")
+
+    process_jump_cloud_sprites()
+
+
+def process_jump_cloud_sprites(max_clouds=8):
+    """Extract transparent cloud PNGs from the ananim sprite sheet."""
+    docs = os.path.join(BASE, "docs")
+    src = _first_existing(
+        docs,
+        (
+            "jump-the-frog-background-ananim.jfif",
+            "jump-the-frog-background-clouds.jfif",
+        ),
+    )
+    if src is None:
+        print("cloud sprites: source missing")
+        return
+
+    sheet = Image.open(src).convert("RGBA")
+    sheet = _punch_near_white(sheet)
+    boxes = _find_cloud_boxes(sheet)
+    boxes.sort(key=lambda b: -b[4])
+
+    for i in range(max_clouds):
+        name = f"jump_cloud_{i:02d}.png"
+        art_path = os.path.join(ART, name)
+        stream_path = os.path.join(STREAMING, name)
+        for path in (art_path, stream_path):
+            if os.path.isfile(path):
+                os.remove(path)
+
+    picked = 0
+    for x0, y0, x1, y1, _ in boxes:
+        if picked >= max_clouds:
+            break
+        cloud = sheet.crop((x0, y0, x1, y1))
+        cloud = _crop_alpha_bounds(cloud)
+        if cloud.size[0] < 24 or cloud.size[1] < 16:
+            continue
+        _save_art_png(cloud, f"jump_cloud_{picked:02d}.png")
+        picked += 1
+
+    print(f"cloud sprites: {picked} from {os.path.basename(src)}")
+
+
+def _find_cloud_boxes(sheet):
+    px = sheet.load()
+    w, h = sheet.size
+    seen = [[False] * w for _ in range(h)]
+    boxes = []
+
+    def opaque(x, y):
+        return px[x, y][3] > 40
+
+    for y in range(h):
+        for x in range(w):
+            if seen[y][x] or not opaque(x, y):
+                continue
+            q = deque([(x, y)])
+            seen[y][x] = True
+            minx = maxx = x
+            miny = maxy = y
+            count = 0
+            while q:
+                cx, cy = q.popleft()
+                count += 1
+                minx = min(minx, cx)
+                maxx = max(maxx, cx)
+                miny = min(miny, cy)
+                maxy = max(maxy, cy)
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if nx < 0 or ny < 0 or nx >= w or ny >= h or seen[ny][nx]:
+                        continue
+                    if not opaque(nx, ny):
+                        continue
+                    seen[ny][nx] = True
+                    q.append((nx, ny))
+            bw, bh = maxx - minx + 1, maxy - miny + 1
+            if count >= 80 and bw >= 24 and bh >= 16:
+                boxes.append((minx, miny, maxx + 1, maxy + 1, count))
+    return boxes
+
+
+def _crop_alpha_bounds(im):
+    px = im.load()
+    w, h = im.size
+    minx, miny, maxx, maxy = w, h, 0, 0
+    found = False
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] > 16:
+                found = True
+                minx = min(minx, x)
+                maxx = max(maxx, x)
+                miny = min(miny, y)
+                maxy = max(maxy, y)
+    if not found:
+        return im
+    return im.crop((minx, miny, maxx + 1, maxy + 1))
+
+
+def process_jump_parallax_layers():
+    """Bake artist parallax layers: clouds sheet, hills strip, water strip."""
+    docs = os.path.join(BASE, "docs")
+    os.makedirs(STREAMING, exist_ok=True)
+
+    clouds_src = _first_existing(
+        docs,
+        (
+            "jump-the-frog-background-ananim.jfif",
+            "jump-the-frog-background-clouds.jfif",
+            "jump_bg_clouds.png",
+        ),
+    )
+    hills_src = _first_existing(
+        docs,
+        (
+            "jump-the-frog-background-hills.jfif",
+            "jump_bg_hills.png",
+        ),
+    )
+    water_src = _first_existing(
+        docs,
+        (
+            "jump-the-frog-background-water.jfif",
+            "jump_bg_water.png",
+        ),
+    )
+
+    if clouds_src:
+        sheet = Image.open(clouds_src).convert("RGBA")
+        sheet = _punch_near_white(sheet)
+        strip = _compose_cloud_strip(sheet, out_w=2048, out_h=320)
+        _save_art_png(strip, "jump_bg_clouds.png")
+    else:
+        print("parallax: clouds source missing")
+
+    if hills_src:
+        hills = Image.open(hills_src).convert("RGBA")
+        hills = _crop_near_white_border(hills)
+        hills = _cap_max_side(hills, 2048)
+        _save_art_png(hills, "jump_bg_hills.png")
+    else:
+        print("parallax: hills source missing")
+
+    if water_src:
+        water = Image.open(water_src).convert("RGBA")
+        water = _crop_near_white_border(water)
+        water = _cap_max_side(water, 2048)
+        _save_art_png(water, "jump_bg_water.png")
+    else:
+        print("parallax: water source missing")
+
+
+def _first_existing(folder, names):
+    for name in names:
+        path = os.path.join(folder, name)
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def _save_art_png(image, name):
+    image.save(os.path.join(ART, name), "PNG")
+    os.makedirs(STREAMING, exist_ok=True)
+    image.save(os.path.join(STREAMING, name), "PNG")
+    print(f"bg -> {name} {image.size}")
+
+
+def _cap_max_side(im, max_side):
+    w, h = im.size
+    scale = min(1.0, max_side / float(max(w, h)))
+    if scale >= 1.0:
+        return im
+    return im.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
+
+
+def _crop_near_white_border(im):
+    px = im.load()
+    w, h = im.size
+
+    def is_content(r, g, b, a):
+        if a < 16:
+            return False
+        return not (r > 245 and g > 245 and b > 245)
+
+    minx, miny, maxx, maxy = w, h, 0, 0
+    found = False
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if is_content(r, g, b, a):
+                found = True
+                minx = min(minx, x)
+                maxx = max(maxx, x)
+                miny = min(miny, y)
+                maxy = max(maxy, y)
+    if not found:
+        return im
+    return im.crop((minx, miny, maxx + 1, maxy + 1))
+
+
+def _punch_near_white(im, thresh=242):
+    px = im.load()
+    w, h = im.size
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if r >= thresh and g >= thresh and b >= thresh:
+                px[x, y] = (r, g, b, 0)
+    return im
+
+
+def _compose_cloud_strip(sheet, out_w=2048, out_h=320):
+    """Turn a cloud sprite sheet into one wide transparent scrolling strip."""
+    px = sheet.load()
+    w, h = sheet.size
+    seen = [[False] * w for _ in range(h)]
+    boxes = []
+
+    def opaque(x, y):
+        return px[x, y][3] > 40
+
+    for y in range(h):
+        for x in range(w):
+            if seen[y][x] or not opaque(x, y):
+                continue
+            q = deque([(x, y)])
+            seen[y][x] = True
+            minx = maxx = x
+            miny = maxy = y
+            count = 0
+            while q:
+                cx, cy = q.popleft()
+                count += 1
+                minx = min(minx, cx)
+                maxx = max(maxx, cx)
+                miny = min(miny, cy)
+                maxy = max(maxy, cy)
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if nx < 0 or ny < 0 or nx >= w or ny >= h or seen[ny][nx]:
+                        continue
+                    if not opaque(nx, ny):
+                        continue
+                    seen[ny][nx] = True
+                    q.append((nx, ny))
+            bw, bh = maxx - minx + 1, maxy - miny + 1
+            if count >= 80 and bw >= 24 and bh >= 16:
+                boxes.append((minx, miny, maxx + 1, maxy + 1, count))
+
+    boxes.sort(key=lambda b: -b[4])
+    canvas = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
+    if not boxes:
+        return sheet.resize((out_w, out_h), Image.Resampling.LANCZOS)
+
+    x_cursor = 40
+    for i, (x0, y0, x1, y1, _) in enumerate(boxes[:12]):
+        cloud = sheet.crop((x0, y0, x1, y1))
+        cw, ch = cloud.size
+        scale = min(1.0, 220 / float(max(cw, ch)))
+        if scale < 1.0:
+            cloud = cloud.resize(
+                (max(1, int(cw * scale)), max(1, int(ch * scale))),
+                Image.Resampling.LANCZOS,
+            )
+            cw, ch = cloud.size
+        if x_cursor + cw > out_w - 20:
+            x_cursor = 40 + (i % 5) * 30
+        yy = 20 + (i * 37) % max(1, out_h - ch - 40)
+        canvas.alpha_composite(cloud, (x_cursor, yy))
+        x_cursor += cw + 50 + (i % 3) * 20
+
+    return canvas
 
 
 if __name__ == "__main__":
     process_game_card()
     process_star("star.jfif", "star_active.png")
     process_star("star-deactivated.jfif", "star_inactive.png")
+    process_jump_buttons_pair()
+    process_lily_pad()
+    process_jump_game_bg()

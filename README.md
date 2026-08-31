@@ -1,21 +1,135 @@
-# Tap the Frog (Unity / Android)
+# Tap the Frog
 
-Original casual mini-game collection for Google Play, inspired by the HTML5 *Tap the Frog* hub style.
+אוסף מיני-משחקים קז'ואל לילדים. כרגע זמין המיני־משחק **Jump the Frog** (קפיצת הצפרדע).
 
-## Tech
+---
+
+## איך משחקים
+
+### זרימה כללית
+
+1. **Splash** — מסך פתיחה  
+2. **Hub** — שעונים יומיים, כוכבים, דרגה והגדרות  
+3. **Carousel** — בחירת משחק (כרטיסים)  
+4. **Jump the Frog** — המשחק עצמו  
+
+כל כניסה למשחק צורכת **שעון** (Clock). בבילד פיתוח השעונים מתמלאים אוטומטית.
+
+### ניווט ב-Carousel
+
+| פעולה | מקלדת | מסך |
+|--------|--------|------|
+| מעבר בין כרטיסים | חצים ← → | חיצים / החלקה |
+| כניסה למשחק | Enter | לחיצה על הכרטיס |
+
+---
+
+## Jump the Frog — חוקי המשחק
+
+### מטרה
+
+להביא את הצפרדע מקצה המסלול לקצה השני **בדיוק**, ולהגיע לסיום לפני שנגמר הזמן.
+
+הצפרדע עומדת על **עלי נופר (Lily pads)** הפזורים לאורך המסלול. בין עלים יכולים להיות רווחים — שם המים.
+
+המשחק מכוון לחוויה של **כמה דקות** (לא ספרינט של 20 שניות): מסלול ארוך, טיימר התחלתי נדיב, ובונוס זמן על כל קפיצה נכונה.
+
+### שני סוגי קפיצות
+
+המסלול בנוי על **רשת**: כל קפיצה מזיזה את הצפרדע מספר משבצות קדימה.
+
+| קפיצה | מה קורה | מתי זה מצליח |
+|--------|---------|----------------|
+| **צעד אחד (1)** | זזה משבצת אחת קדימה | יש עלה במשבצת הבאה |
+| **שני צעדים (2)** | זזה שתי משבצות (מדלגת על אחת) | יש עלה שתי משבצות קדימה — גם כשיש עלים רצופים |
+
+- יש עלה ביעד → נחיתה מוצלחת  
+- המשבצת ריקה (מים) → נפילה  
+
+**דוגמאות:**
+
+- עלים רצופים → אפשר לקפוץ 1 לעלה הבא, או 2 לעלה השני  
+- פער של משבצת ריקה → קפיצה 1 נופלת למים; קפיצה 2 נוחתת על העלה שמעבר לפער  
+
+### שליטה
+
+| פעולה | כפתור על המסך | מקלדת (Windows) |
+|--------|----------------|------------------|
+| קפיצה בודדת | כפתור צהוב עם חץ צעד אחד | **Left Shift** |
+| קפיצה כפולה | כפתור צהוב עם חץ דילוג | **Right Shift** |
+| עזרה / השהיה | כפתורי `?` ו־`\|\|` | — |
+
+### זמן, נקודות ופסילות
+
+- המשחק רץ על **טיימר**. כשהזמן מגיע ל־0 — המשחק נכשל.
+- **קפיצה נכונה** (נחיתה על עלה) → בונוס זמן + נקודות (10 לקפיצה בודדת, 20 לכפולה).
+- **קפיצה שגויה** (נחיתה על מים) → אנימציית נפילה + קנס זמן.
+- אחרי נפילה הצפרדע חוזרת לאותו עלה וממשיכים משם.
+
+#### ערכי טיימר (לפי Rank 0–9)
+
+| פרמטר | ערך משוער |
+|--------|-----------|
+| זמן התחלה | כ־**3:00** בדרוגה נמוכה → כ־**1:30** בדרוגה גבוהה (מינימום 90 שניות) |
+| בונוס על קפיצה נכונה | כ־**6.5** → **3.5** שניות |
+| קנס על טעות | כ־**1.2** → **3.5** שניות (ניתן להתאושש) |
+| אורך מסלול | כ־**20** יחידות רשת + `rank × 2` |
+
+### כוכבים (סיום מוצלח)
+
+בסיום המסלול מקבלים עד **5 כוכבים** לפי **הזמן הכולל שעבר** מההתחלה (ככל שמהירים יותר — יותר כוכבים):
+
+| כוכבים | זמן סיום עד |
+|--------|-------------|
+| 5 | 60 שניות |
+| 4 | 90 שניות |
+| 3 | 120 שניות |
+| 2 | 180 שניות |
+| 1 | 240 שניות (או יותר — עדיין כוכב אחד) |
+
+התוצאה נשמרת להתקדמות ב-Hub.
+
+### קושי לפי דרגה (Rank)
+
+רצף העלים והקושי נגזרים מ־**Rank** של השחקן (`RankXp / 10`, מוגבל ל־0–9):
+
+| ככל שהדרגה גבוהה יותר… | השפעה |
+|-------------------------|--------|
+| מסלול ארוך יותר | יותר קפיצות עד הסיום |
+| יותר קפיצות כפולות | יותר פערים של שני צעדים |
+| קצת פחות זמן התחלתי | עדיין דקות של משחק |
+| בונוס זמן קטן יותר | עדיין מחזיר זמן נדיב |
+| קנס זמן גדול יותר על טעות | כואב יותר, אבל ניתן לתיקון |
+
+בדרגות 0–1 מובטח לפחות קפיצה בודדת וקפיצה כפולה אחת ללמידה. מתחת ל־rank 3 אין שלוש קפיצות־פער רצופות.
+
+---
+
+## הרצה
+
+### Editor
+
+1. פתח את התיקייה ב־[Unity Hub](https://unity.com/download) (Unity **6000.5.9f1** מומלץ).  
+2. פתח את הסצנה `Assets/_Project/Scenes/Boot.unity` ולחץ Play.
+
+### Windows (בילד מוכן)
+
+הרץ: `Builds/Windows/TapTheFrog.exe`
+
+תפריט Editor: **Tap the Frog → Build Windows Standalone (Dev)**
+
+---
+
+## Tech (למפתחים)
 
 | Piece | Choice |
 |-------|--------|
-| Engine | Unity 6 (also opens in 2022.3 LTS) |
+| Engine | Unity 6 |
 | Language | C# |
-| UI | uGUI built at runtime |
-| Save | JSON in `Application.persistentDataPath` |
+| UI | uGUI (runtime) |
+| Save | JSON ב־`Application.persistentDataPath` |
 | Package id | `com.nataliagordon.tapthefrog` |
 | Orientation | Landscape |
-| Min API | 24 |
-| Target API | 35 |
-
-## Project layout
 
 ```
 Assets/_Project/
@@ -24,62 +138,28 @@ Assets/_Project/
   Scripts/Services    Save, Clocks, Progress, Audio
   Scripts/UI          Splash, Hub, Carousel
   Scripts/MiniGames   Jump the Frog + IMiniGame
-  Editor              Android APK/AAB build menus
-  Scenes/Boot.unity   Entry scene (auto-boots game)
+  Editor              Build menus (Windows / Android)
+  Scenes/Boot.unity   Entry scene
 ```
 
-## Play in Editor
-
-1. Install [Unity Hub](https://unity.com/download) and Unity 6 (or 2022.3) with **Android Build Support** + OpenJDK + Android SDK.
-2. Hub → Open → this folder (`tap-the-frog`).
-3. Open `Assets/_Project/Scenes/Boot.unity` and press Play.
-
-Flow: Splash → Hub (daily clocks) → Carousel → Jump the Frog → stars saved.
-
-## Build Android
-
-### Install Unity (required once)
-
-Unity Hub was installed via winget. Install **Unity 6000.5.9f1** (or any Unity 6 / 2022.3 LTS) with:
-
-- Android Build Support  
-- OpenJDK  
-- Android SDK & NDK Tools  
-
-Or run (downloads ~4GB, needs admin for install):
-
-```powershell
-.\scripts\install-unity-android.ps1 -BuildAfterInstall
-```
-
-### From Editor menu
-
-1. Open this folder in Unity Hub
-2. `Tap the Frog → Configure Android Player Settings`
-3. `Tap the Frog → Build Android AAB (Release)`
-4. Output: `Builds/Android/TapTheFrog_1.0.0.aab`
-
-### From command line
+### Android
 
 ```powershell
 .\scripts\build-android.ps1 -Aab
-# or
+# או
 .\scripts\build-android.ps1 -Apk
 ```
 
-Upload the `.aab` to Google Play Console (Internal testing track first).
+פלט: `Builds/Android/` — להעלאה ל־Google Play (מומלץ Internal testing קודם).
 
-### Via GitHub Actions
+---
 
-1. Add repo secrets: `UNITY_LICENSE` (or `UNITY_EMAIL` + `UNITY_PASSWORD`)
-2. Run workflow **Build Android AAB** (workflow_dispatch or push to main)
-3. Download the `TapTheFrog-Android-AAB` artifact
+## מיני-משחקים בקטלוג
 
-## Phase 1 features included
-
-- Splash CTA
-- Hub with clocks, stars, rank bar, settings mute, trophy badge
-- Daily bonus modal (UTC date)
-- Swipeable mini-game carousel (Jump live + Coming soon cards)
-- Jump the Frog: timer, 1/2 pad jumps, pause/help, star results, JSON save
-- Android player settings + AAB/APK build tooling
+| משחק | סטטוס |
+|------|--------|
+| Jump the Frog | זמין |
+| Stack Frogs | בקרוב |
+| Frog Tower | בקרוב |
+| Pond Race | בקרוב |
+| Lily Dash | בקרוב |

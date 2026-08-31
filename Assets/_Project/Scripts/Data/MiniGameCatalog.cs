@@ -26,7 +26,7 @@ namespace TapTheFrog.Data
             def.isAvailable = available;
             def.accentColor = accent;
             def.sceneName = available ? "JumpTheFrog" : "";
-            def.starTimeThresholds = new[] { 8f, 10f, 12f, 15f, 20f };
+            def.starTimeThresholds = new[] { 60f, 90f, 120f, 180f, 240f };
             return def;
         }
     }

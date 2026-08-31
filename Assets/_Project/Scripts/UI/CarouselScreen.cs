@@ -120,6 +120,7 @@ namespace TapTheFrog.UI
             var close = UiFactory.RoundBadgeButton(parent, "Close", new Vector2(1, 1), new Vector2(-24, -20),
                 new Vector2(60, 60), UiFactory.CarouselCloseBlue, "X", 28);
             close.onClick.AddListener(() => GameFlow.Instance.ShowHub());
+            UiKeyboard.WireSubmit(close);
         }
 
         void BuildTrack(Transform parent)
@@ -147,7 +148,7 @@ namespace TapTheFrog.UI
 
         static Color CartoonFrameTint(Color accent)
         {
-            var hsv = Color.RGBToHSV(accent, out var h, out var s, out var v);
+            Color.RGBToHSV(accent, out var h, out var s, out var v);
             s = Mathf.Clamp01(s * 1.08f + 0.12f);
             v = Mathf.Clamp01(v * 1.05f + 0.08f);
             var rgb = Color.HSVToRGB(h, s, v);
@@ -228,17 +229,24 @@ namespace TapTheFrog.UI
             }
             else
             {
-                var hit = frameOverlay.gameObject.AddComponent<Button>();
-                var colors = hit.colors;
-                colors.highlightedColor = new Color(1f, 1f, 1f, 0.08f);
-                colors.pressedColor = new Color(0.92f, 0.92f, 0.92f, 0.12f);
-                hit.colors = colors;
-                hit.targetGraphic = frameImg;
+                // Full-card invisible hit target on top — reliable clicks through the frame hole.
+                var hitRt = UiFactory.Empty(root, "Hit", Vector2.zero, new Vector2(CardWidth, CardHeight));
+                hitRt.SetAsLastSibling();
+                var hitImg = hitRt.gameObject.AddComponent<Image>();
+                hitImg.color = new Color(1f, 1f, 1f, 0.01f);
+                hitImg.raycastTarget = true;
+
+                var hit = hitRt.gameObject.AddComponent<Button>();
+                hit.transition = Selectable.Transition.None;
+                hit.targetGraphic = hitImg;
                 var captured = def;
+                var capturedIndex = _games != null ? IndexOfGame(def) : -1;
                 hit.onClick.AddListener(() =>
                 {
-                    if (_dragging)
+                    if (_dragging && Mathf.Abs(_scrollOffset) > SnapDragThreshold)
                         return;
+                    if (capturedIndex >= 0)
+                        _index = capturedIndex;
                     PlayGame(captured);
                 });
             }
@@ -356,8 +364,11 @@ namespace TapTheFrog.UI
                 GameServices.Instance.Audio.PlayClick();
                 onClick();
             });
+            UiKeyboard.WireSubmit(btn);
             return img;
         }
+
+        // FocusCenterCard removed — Enter always routes through PlayCurrentSelection.
 
         void Navigate(int delta)
         {
@@ -443,15 +454,75 @@ namespace TapTheFrog.UI
         {
             if (def == null || !def.isAvailable)
                 return;
+
             GameServices.Instance.Audio.PlayClick();
+            var before = GameFlow.Instance.Current;
             GameFlow.Instance.PlaySelected(def);
+            // PlaySelected may no-op when out of clocks (non-dev builds).
+            if (GameFlow.Instance.Current == before)
+                FlashNoClocks();
+        }
+
+        void FlashNoClocks()
+        {
+            if (_clocksHud == null)
+                return;
+            StopCoroutine(nameof(FlashNoClocksRoutine));
+            StartCoroutine(FlashNoClocksRoutine());
+        }
+
+        System.Collections.IEnumerator FlashNoClocksRoutine()
+        {
+            var original = _clocksHud.color;
+            for (var i = 0; i < 3; i++)
+            {
+                _clocksHud.color = new Color(1f, 0.35f, 0.25f, 1f);
+                yield return new WaitForSecondsRealtime(0.12f);
+                _clocksHud.color = original;
+                yield return new WaitForSecondsRealtime(0.12f);
+            }
+
+            _clocksHud.color = original;
         }
 
         void PlayCurrentSelection()
         {
-            if (_dragging || _games == null || _games.Count == 0)
+            if (_games == null || _games.Count == 0)
                 return;
-            PlayGame(_games[_index]);
+            if (_dragging && Mathf.Abs(_scrollOffset) > SnapDragThreshold)
+                return;
+
+            var def = _games[_index];
+            if (def != null && def.isAvailable)
+            {
+                PlayGame(def);
+                return;
+            }
+
+            // If the centered card is locked, fall back to the first playable game.
+            for (var i = 0; i < _games.Count; i++)
+            {
+                if (!_games[i].isAvailable)
+                    continue;
+                _index = i;
+                _scrollOffset = 0f;
+                Refresh(true);
+                PlayGame(_games[i]);
+                return;
+            }
+        }
+
+        int IndexOfGame(MiniGameDef def)
+        {
+            if (_games == null || def == null)
+                return -1;
+            for (var i = 0; i < _games.Count; i++)
+            {
+                if (_games[i] == def || _games[i].id == def.id)
+                    return i;
+            }
+
+            return -1;
         }
 
         public void BeginDrag(float screenX)
@@ -488,6 +559,12 @@ namespace TapTheFrog.UI
             }
 
             Refresh(false);
+        }
+
+        void OnDisable()
+        {
+            _dragging = false;
+            _scrollVelocity = 0f;
         }
 
         void Refresh(bool instant)
@@ -562,6 +639,16 @@ namespace TapTheFrog.UI
             }
             if (UiKeyboard.SubmitPressedThisFrame())
             {
+                // HUD buttons (Close / arrows) keep their own Enter handling when focused.
+                var es = EventSystem.current;
+                var selected = es != null ? es.currentSelectedGameObject : null;
+                if (selected != null)
+                {
+                    var n = selected.name;
+                    if (n == "Close" || n == "Prev" || n == "Next")
+                        return;
+                }
+
                 PlayCurrentSelection();
             }
         }

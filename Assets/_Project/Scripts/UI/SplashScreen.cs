@@ -33,8 +33,7 @@ namespace TapTheFrog.UI
 
             _playButton = play;
             play.onClick.AddListener(OnPlay);
-            var kb = play.gameObject.AddComponent<KeyboardSubmitListener>();
-            kb.Init(play);
+            UiKeyboard.WireSubmit(play, activateWhenUnfocused: true);
             Invoke(nameof(FocusPlay), 0.1f);
         }
 

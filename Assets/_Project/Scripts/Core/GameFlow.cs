@@ -55,6 +55,9 @@ namespace TapTheFrog.Core
                 return;
 
             var services = GameServices.Instance;
+            if (Debug.isDebugBuild && services.Clocks.Clocks < 1)
+                services.Clocks.Add(15);
+
             if (!services.Clocks.TrySpend(1))
             {
                 Debug.Log("Not enough clocks.");
@@ -72,7 +75,11 @@ namespace TapTheFrog.Core
                 return;
             }
 
-            if (!GameServices.Instance.Clocks.TrySpend(1))
+            var clocks = GameServices.Instance.Clocks;
+            if (Debug.isDebugBuild && clocks.Clocks < 1)
+                clocks.Add(15);
+
+            if (!clocks.TrySpend(1))
             {
                 ShowCarousel();
                 return;

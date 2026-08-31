@@ -11,6 +11,7 @@ namespace TapTheFrog.UI
         Text _rankText;
         Image _rankFill;
         Text _trophyBadge;
+        Button _frogButton;
         GameObject _settingsRoot;
         GameObject _dailyRoot;
         GameObject _achievementsRoot;
@@ -118,6 +119,7 @@ namespace TapTheFrog.UI
             var close = UiFactory.RoundBadgeButton(parent, "Close", new Vector2(1, 1), new Vector2(-28, -22),
                 new Vector2(64, 64), UiFactory.CloseBlue, "X", 30);
             close.onClick.AddListener(() => Application.Quit());
+            UiKeyboard.WireSubmit(close);
         }
 
         void BuildCenter(Transform parent)
@@ -141,8 +143,15 @@ namespace TapTheFrog.UI
             UiFactory.BindFrogHover(frogBtn, img);
 
             frogBtn.onClick.AddListener(OnFrogClick);
-            var kb = frogBtn.gameObject.AddComponent<KeyboardSubmitListener>();
-            kb.Init(frogBtn, () => _settingsRoot == null && _dailyRoot == null && _achievementsRoot == null);
+            _frogButton = frogBtn;
+            UiKeyboard.WireSubmit(frogBtn, activateWhenUnfocused: true,
+                canSubmit: () => _settingsRoot == null && _dailyRoot == null && _achievementsRoot == null);
+            Invoke(nameof(FocusFrog), 0.1f);
+        }
+
+        void FocusFrog()
+        {
+            UiKeyboard.FocusSelectable(_frogButton);
         }
 
         void OnFrogClick()
@@ -268,6 +277,8 @@ namespace TapTheFrog.UI
                 Destroy(_achievementsRoot);
                 _achievementsRoot = null;
             });
+            UiKeyboard.WireSubmit(close, activateWhenUnfocused: true);
+            UiKeyboard.FocusSelectable(close);
         }
 
         void ShowDailyBonus(Transform parent)
@@ -305,6 +316,8 @@ namespace TapTheFrog.UI
                 _dailyRoot = null;
                 RefreshHud();
             });
+            UiKeyboard.WireSubmit(ok, activateWhenUnfocused: true);
+            UiKeyboard.FocusSelectable(ok);
         }
 
         void ShowSettings(Transform parent)
@@ -341,6 +354,9 @@ namespace TapTheFrog.UI
                 Destroy(_settingsRoot);
                 _settingsRoot = null;
             });
+            UiKeyboard.WireSubmit(mute);
+            UiKeyboard.WireSubmit(close, activateWhenUnfocused: true);
+            UiKeyboard.FocusSelectable(mute);
         }
     }
 }

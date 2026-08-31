@@ -24,6 +24,14 @@ namespace TapTheFrog.UI
         static Sprite _pondPreviewSprite;
         static Sprite _jumpFrogCardSprite;
         static Sprite _jumpFrogLandscapeSprite;
+        static Sprite _jumpOneButtonSprite;
+        static Sprite _jumpDoubleButtonSprite;
+        static Sprite _lilyPadSprite;
+        static Sprite _jumpGameBgSprite;
+        static Sprite _jumpBgSkySprite;
+        static Sprite _jumpBgHillsSprite;
+        static Sprite _jumpBgWaterSprite;
+        static readonly List<Sprite> _jumpCloudSprites = new List<Sprite>();
         static Sprite _carouselDotActive;
         static Sprite _carouselDotInactive;
         static Sprite _gameCardFrameSprite;
@@ -152,6 +160,40 @@ namespace TapTheFrog.UI
         public static Sprite HintArrowSprite => _hintArrow ??= MakeHintArrow();
         public static Sprite TrophyIconSprite => _trophyIcon ??= MakeTrophyIcon();
         public static Sprite GearIconSprite => _gearIcon ??= MakeGearIcon();
+        public static Sprite JumpOneButtonSprite =>
+            _jumpOneButtonSprite ??= LoadArtSprite("button_jump_one", "button_jump_one.png");
+        public static Sprite JumpDoubleButtonSprite =>
+            _jumpDoubleButtonSprite ??= LoadArtSprite("button_jump_double", "button_jump_double.png");
+        public static Sprite LilyPadSprite =>
+            _lilyPadSprite ??= LoadArtSprite("lily_pad", "lily_pad.png");
+        public static Sprite JumpGameBgSprite =>
+            _jumpGameBgSprite ??= LoadArtSprite("jump_game_bg", "jump_game_bg.png");
+        public static Sprite JumpBgSkySprite =>
+            _jumpBgSkySprite ??= LoadArtSprite("jump_bg_clouds", "jump_bg_clouds.png", "jump_bg_sky.png");
+        public static Sprite JumpBgHillsSprite =>
+            _jumpBgHillsSprite ??= LoadArtSprite("jump_bg_hills", "jump_bg_hills.png");
+        public static Sprite JumpBgWaterSprite =>
+            _jumpBgWaterSprite ??= LoadArtSprite("jump_bg_water", "jump_bg_water.png");
+
+        /// <summary>Individual cloud sprites baked from docs/jump-the-frog-background-ananim.jfif.</summary>
+        public static IReadOnlyList<Sprite> JumpCloudSprites
+        {
+            get
+            {
+                if (_jumpCloudSprites.Count > 0)
+                    return _jumpCloudSprites;
+                for (var i = 0; i < 16; i++)
+                {
+                    var name = $"jump_cloud_{i:00}.png";
+                    var sprite = LoadArtSprite($"jump_cloud_{i:00}", name);
+                    if (sprite == null)
+                        break;
+                    _jumpCloudSprites.Add(sprite);
+                }
+
+                return _jumpCloudSprites;
+            }
+        }
 
         public static Canvas CreateCanvas(string name, int sortOrder = 0)
         {
@@ -344,6 +386,7 @@ namespace TapTheFrog.UI
             colors.pressedColor = Color.Lerp(color, Color.black, 0.12f);
             btn.colors = colors;
             Text(rt, "Label", label, fontSize, Color.white);
+            UiKeyboard.WireSubmit(btn);
             return btn;
         }
 
@@ -693,6 +736,71 @@ namespace TapTheFrog.UI
             colors.pressedColor = Color.Lerp(color, Color.black, 0.15f);
             btn.colors = colors;
             Text(rt, "Label", label, fontSize, Color.white);
+            UiKeyboard.WireSubmit(btn);
+            return btn;
+        }
+
+        /// <summary>Bottom-left Jump +1 control from docs/jump-buttons.jfif.</summary>
+        public static Button JumpOneButton(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
+            UnityEngine.Events.UnityAction onClick) =>
+            JumpArtButton(parent, name, anchor, anchoredPos, JumpOneButtonSprite, onClick);
+
+        /// <summary>Bottom-right Jump +2 control from docs/jump-buttons.jfif.</summary>
+        public static Button JumpDoubleButton(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
+            UnityEngine.Events.UnityAction onClick) =>
+            JumpArtButton(parent, name, anchor, anchoredPos, JumpDoubleButtonSprite, onClick);
+
+        static Button JumpArtButton(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
+            Sprite sprite, UnityEngine.Events.UnityAction onClick)
+        {
+            // Both sprites are exported from the same paired art at identical canvas size.
+            const float height = 132f;
+            var sizeRef = JumpOneButtonSprite ?? JumpDoubleButtonSprite;
+            var aspect = sizeRef != null && sizeRef.rect.height > 0f
+                ? sizeRef.rect.width / sizeRef.rect.height
+                : 1.79f;
+            var size = new Vector2(height * aspect, height);
+
+            var rt = Empty(parent, name, Vector2.zero, size);
+            AnchorCorner(rt, anchor, anchoredPos, size);
+
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.type = Image.Type.Simple;
+            img.color = Color.white;
+            img.raycastTarget = true;
+            // Full rect is clickable (transparent padding on the art still counts).
+            img.alphaHitTestMinimumThreshold = 0f;
+
+            var btn = rt.gameObject.AddComponent<Button>();
+            btn.targetGraphic = img;
+            var colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(0.94f, 0.94f, 0.94f, 1f);
+            colors.pressedColor = new Color(0.82f, 0.82f, 0.82f, 1f);
+            colors.selectedColor = Color.white;
+            // Fire as soon as the finger/mouse goes down — onClick waits for release and feels laggy.
+            colors.fadeDuration = 0.05f;
+            btn.colors = colors;
+            // Keep onClick for keyboard Enter (UiKeyboard) and as PointerUp fallback.
+            // PointerDown below makes mouse/touch feel instant (no wait-for-release).
+            btn.onClick.AddListener(onClick);
+
+            var trigger = rt.gameObject.AddComponent<UnityEngine.EventSystems.EventTrigger>();
+            var entry = new UnityEngine.EventSystems.EventTrigger.Entry
+            {
+                eventID = UnityEngine.EventSystems.EventTriggerType.PointerDown
+            };
+            entry.callback.AddListener(_ =>
+            {
+                if (!btn.IsActive() || !btn.interactable)
+                    return;
+                onClick.Invoke();
+            });
+            trigger.triggers.Add(entry);
+
+            UiKeyboard.WireSubmit(btn);
             return btn;
         }
 
@@ -988,21 +1096,105 @@ namespace TapTheFrog.UI
                 TryEnqueue(x, y - 1);
             }
 
+            FillStarHighlightHoles(pixels, w, h);
             tex.SetPixels32(pixels);
             tex.Apply();
         }
 
         static bool IsStarBackdropPixel(Color32 p)
         {
+            if (p.a < 20)
+                return true;
+            // Neutral gray checkerboard / page only — keep yellow body + white gloss.
             var max = Mathf.Max(p.r, Mathf.Max(p.g, p.b));
             var min = Mathf.Min(p.r, Mathf.Min(p.g, p.b));
-            if (max > 200 && max - min < 40)
+            if (max - min < 18 && max > 55 && max < 245)
                 return true;
-            if (p.r > 190 && p.g > 190 && p.b > 175)
-                return true;
-            if (p.r > 180 && p.g > 150 && p.b > 110 && p.r - p.b > 25)
-                return true;
-            return p.r > 200 && p.g > 140 && p.b > 90 && p.r > p.g && p.g > p.b;
+            return p.r > 248 && p.g > 248 && p.b > 248;
+        }
+
+        static void FillStarHighlightHoles(Color32[] pixels, int w, int h)
+        {
+            var visited = new bool[pixels.Length];
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var start = y * w + x;
+                if (visited[start] || pixels[start].a >= 20)
+                    continue;
+
+                var queue = new Queue<int>();
+                var cells = new List<int>();
+                visited[start] = true;
+                queue.Enqueue(start);
+                var touchesBorder = false;
+
+                while (queue.Count > 0)
+                {
+                    var i = queue.Dequeue();
+                    cells.Add(i);
+                    var cx = i % w;
+                    var cy = i / w;
+                    if (cx == 0 || cy == 0 || cx == w - 1 || cy == h - 1)
+                        touchesBorder = true;
+
+                    void Step(int nx, int ny)
+                    {
+                        if (nx < 0 || ny < 0 || nx >= w || ny >= h)
+                            return;
+                        var ni = ny * w + nx;
+                        if (visited[ni] || pixels[ni].a >= 20)
+                            return;
+                        visited[ni] = true;
+                        queue.Enqueue(ni);
+                    }
+
+                    Step(cx + 1, cy);
+                    Step(cx - 1, cy);
+                    Step(cx, cy + 1);
+                    Step(cx, cy - 1);
+                }
+
+                if (touchesBorder || cells.Count < 2)
+                    continue;
+
+                long sr = 0, sg = 0, sb = 0;
+                var samples = 0;
+                foreach (var i in cells)
+                {
+                    var cx = i % w;
+                    var cy = i / w;
+                    for (var dy = -2; dy <= 2; dy++)
+                    for (var dx = -2; dx <= 2; dx++)
+                    {
+                        var nx = cx + dx;
+                        var ny = cy + dy;
+                        if (nx < 0 || ny < 0 || nx >= w || ny >= h)
+                            continue;
+                        var p = pixels[ny * w + nx];
+                        if (p.a < 200)
+                            continue;
+                        sr += p.r;
+                        sg += p.g;
+                        sb += p.b;
+                        samples++;
+                    }
+                }
+
+                Color32 fill;
+                if (samples == 0)
+                    fill = new Color32(255, 252, 240, 255);
+                else
+                    fill = new Color32((byte)(sr / samples), (byte)(sg / samples), (byte)(sb / samples), 255);
+
+                // Bias toward bright white shading for highlight pockets.
+                fill.r = (byte)Mathf.Max(fill.r, (byte)245);
+                fill.g = (byte)Mathf.Max(fill.g, (byte)245);
+                fill.b = (byte)Mathf.Max(fill.b, (byte)235);
+
+                foreach (var i in cells)
+                    pixels[i] = fill;
+            }
         }
 
         static void PremultiplyAlpha(Texture2D tex)
@@ -1262,14 +1454,15 @@ namespace TapTheFrog.UI
                     return sprite;
             }
 
-            var tex = Resources.Load<Texture2D>("Art/" + resourceName);
-            if (tex == null)
-                return null;
+            var fromResources = LoadSpriteFromResources("Art/" + resourceName);
+            if (fromResources != null)
+                return fromResources;
 
-            var readable = DuplicateReadable(tex);
-            return Sprite.Create(readable, new Rect(0, 0, readable.width, readable.height),
-                new Vector2(0.5f, 0.5f), 100f);
+            return null;
         }
+
+        static Sprite CropLoadedArtSprite(Sprite sprite) =>
+            sprite != null ? CropSpriteToOpaque(sprite) : null;
 
         static Sprite LoadKeyedArtSprite(string resourceName, params string[] fileNames)
         {
