@@ -74,8 +74,45 @@ For each update:
 
 ## CI (optional)
 
-GitHub Actions workflow `.github/workflows/android-aab.yml` builds AAB when `UNITY_LICENSE` (+ email/password) secrets are set. Add signing secrets for release builds:
+GitHub Actions workflow `.github/workflows/android-aab.yml` builds a signed AAB when secrets are configured.
 
-- `TAPTHEFROG_KEYSTORE_BASE64` (keystore file base64)
-- `TAPTHEFROG_KEYSTORE_PASS`
-- `TAPTHEFROG_KEY_PASS`
+### 1. Unity license (required)
+
+GameCI must activate Unity before building. Add **GitHub → Settings → Secrets and variables → Actions**:
+
+**Personal (free) license**
+
+1. In **Unity Hub → Preferences → Licenses**, click **Add** → **Get a free personal license** (even if a license already appears).
+2. Copy the `.ulf` file contents:
+   - Windows: `C:\ProgramData\Unity\Unity_lic.ulf`
+   - Mac: `/Library/Application Support/Unity/Unity_lic.ulf`
+3. Create secrets:
+   - `UNITY_LICENSE` — full contents of `Unity_lic.ulf`
+   - `UNITY_EMAIL` — Unity account email
+   - `UNITY_PASSWORD` — Unity account password
+
+**Unity Pro / Plus**
+
+- `UNITY_SERIAL` — serial from [Unity Subscriptions](https://id.unity.com/en/subscriptions)
+- `UNITY_EMAIL`, `UNITY_PASSWORD` — same as above  
+- Do **not** set `UNITY_LICENSE` for professional licenses.
+
+Docs: [GameCI activation](https://game.ci/docs/github/activation/)
+
+### 2. Android signing (required for Play Store upload)
+
+After `.\scripts\create-android-keystore.ps1`:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("tools\tapthefrog-release.keystore")) | Set-Clipboard
+```
+
+Add secrets:
+
+- `TAPTHEFROG_KEYSTORE_BASE64` — keystore file as base64 (paste from clipboard)
+- `TAPTHEFROG_KEYSTORE_PASS` — store password
+- `TAPTHEFROG_KEY_PASS` — key password (can match store pass)
+
+### 3. Run workflow
+
+Push to `main`/`master` or **Actions → Build Android AAB → Run workflow**. Download the AAB from **Artifacts**.

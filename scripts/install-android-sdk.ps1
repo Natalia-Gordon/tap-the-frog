@@ -13,7 +13,8 @@ if (-not $toolsDir) {
     New-Item -ItemType Directory -Force -Path $toolsDir | Out-Null
 }
 
-$JdkRoot = (Resolve-Path $JdkRoot -ErrorAction SilentlyContinue)?.Path ?? (Join-Path $toolsDir "openjdk-17")
+$resolvedJdk = Resolve-Path $JdkRoot -ErrorAction SilentlyContinue
+if ($resolvedJdk) { $JdkRoot = $resolvedJdk.Path } else { $JdkRoot = Join-Path $toolsDir "openjdk-17" }
 
 function Ensure-Jdk {
     $java = Join-Path $JdkRoot "bin\java.exe"
@@ -66,8 +67,11 @@ function Ensure-AndroidSdk([string]$jdk) {
         Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
     }
 
+    Write-Host "Accepting Android SDK licenses..."
+    $yes = ("y`n" * 80)
+    $yes | & $cmdlineLatest --sdk_root=$SdkRoot --licenses 2>&1 | Out-Null
+
     Write-Host "Installing SDK packages (platform-tools, API 35, build-tools, NDK)..."
-    $yes = "y`n" * 20
     $packages = @(
         "platform-tools",
         "platforms;android-35",
@@ -75,8 +79,29 @@ function Ensure-AndroidSdk([string]$jdk) {
         "ndk;27.2.12479018"
     )
     foreach ($pkg in $packages) {
+        if ($pkg -eq "platform-tools" -and (Test-Path (Join-Path $SdkRoot "platform-tools"))) {
+            Write-Host "  -> $pkg (already installed)"
+            continue
+        }
+        if ($pkg -eq "platforms;android-35" -and (Test-Path (Join-Path $SdkRoot "platforms\android-35"))) {
+            Write-Host "  -> $pkg (already installed)"
+            continue
+        }
+        if ($pkg -eq "build-tools;35.0.0" -and (Test-Path (Join-Path $SdkRoot "build-tools\35.0.0"))) {
+            Write-Host "  -> $pkg (already installed)"
+            continue
+        }
+        if ($pkg -match "^ndk;" -and (Test-Path (Join-Path $SdkRoot "ndk"))) {
+            Write-Host "  -> $pkg (already installed)"
+            continue
+        }
         Write-Host "  -> $pkg"
-        $yes | & $cmdlineLatest --sdk_root=$SdkRoot $pkg 2>&1 | ForEach-Object { Write-Host $_ }
+        $yes | & $cmdlineLatest --sdk_root=$SdkRoot $pkg 2>&1 | ForEach-Object {
+            $line = "$_"
+            if ($line -notmatch "^(Loading|Warning:|Warning )" -and $line.Trim().Length -gt 0) {
+                Write-Host $line
+            }
+        }
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "sdkmanager exit $LASTEXITCODE for $pkg (may already be installed)"
         }
