@@ -20,6 +20,40 @@ jobs:
         with:
           lfs: true
 
+      - name: Validate CI secrets
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          TAPTHEFROG_KEYSTORE_BASE64: ${{ secrets.TAPTHEFROG_KEYSTORE_BASE64 }}
+          TAPTHEFROG_KEYSTORE_PASS: ${{ secrets.TAPTHEFROG_KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          missing=0
+          if [ -z "${UNITY_EMAIL}" ]; then
+            echo "::error::Missing GitHub secret UNITY_EMAIL"
+            missing=1
+          fi
+          if [ -z "${UNITY_PASSWORD}" ]; then
+            echo "::error::Missing GitHub secret UNITY_PASSWORD"
+            missing=1
+          fi
+          if [ -z "${UNITY_LICENSE}" ] && [ -z "${UNITY_SERIAL}" ]; then
+            echo "::error::Missing UNITY_LICENSE (personal) or UNITY_SERIAL (Pro/Plus). See docs/google-play-publish.md"
+            missing=1
+          fi
+          if [ -z "${TAPTHEFROG_KEYSTORE_BASE64}" ] || [ -z "${TAPTHEFROG_KEYSTORE_PASS}" ]; then
+            echo "::warning::Missing TAPTHEFROG_KEYSTORE_BASE64 or TAPTHEFROG_KEYSTORE_PASS — build may use debug signing."
+          fi
+          if [ "$missing" -ne 0 ]; then
+            echo ""
+            echo "Run locally: .\\scripts\\setup-github-ci-secrets.ps1"
+            echo "Then add secrets at: Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+          echo "Required Unity secrets are configured."
+
       - name: Free disk space
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
