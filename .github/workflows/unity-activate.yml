@@ -1,4 +1,4 @@
-# Verifies Unity credentials before a full Android build.
+# Checks Unity secrets are present (and optionally tests login API).
 # GitHub → Actions → Verify Unity License → Run workflow
 name: Verify Unity License
 
@@ -30,22 +30,27 @@ jobs:
             echo "::error::UNITY_LICENSE must be Unity_lic.ulf XML, not UnityEntitlementLicense.xml."
             exit 1
           fi
-          echo "Unity credential secrets are present."
+          echo "Unity secrets present: UNITY_EMAIL, UNITY_PASSWORD, UNITY_LICENSE/UNITY_SERIAL."
 
-      - name: Preflight Unity login
+      - name: Optional Unity login check
+        continue-on-error: true
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           set -euo pipefail
-          payload=$(python3 -c 'import json,os; print(json.dumps({"email":os.environ["UNITY_EMAIL"],"password":os.environ["UNITY_PASSWORD"],"remember_me":True}))')
+          payload=$(python3 -c 'import json,os; print(json.dumps({"username":os.environ["UNITY_EMAIL"],"password":os.environ["UNITY_PASSWORD"],"grant_type":"PASSWORD"}))')
           code=$(curl -sS -o /tmp/unity-login.json -w "%{http_code}" \
             -H "Content-Type: application/json" \
             -d "$payload" \
-            https://core.cloud.unity3d.com/api/login || true)
+            https://api.unity.com/v1/core/api/login || true)
           if [ "$code" = "200" ] || [ "$code" = "201" ]; then
-            echo "Unity login OK. Run Build Android AAB next."
-            exit 0
+            echo "Unity login API check OK."
+          else
+            echo "::warning::Unity login API returned HTTP $code (browser login at id.unity.com can still work)."
+            echo "If Build Android AAB fails on activation, set a Unity password at id.unity.com → Security"
+            echo "and use letters+numbers only in UNITY_PASSWORD (no special characters)."
           fi
-          echo "::error::Unity login failed (HTTP $code). Fix UNITY_EMAIL / UNITY_PASSWORD — see docs/android-environment.md"
-          exit 1
+
+      - name: Ready
+        run: echo "Secrets look configured. Run Build Android AAB next."

@@ -167,7 +167,9 @@ Helper (local, prints what to paste — does not upload secrets):
 
 ### HTTP 401 — `Failed to login`
 
-Unity rejected `UNITY_EMAIL` / `UNITY_PASSWORD` before any build runs.
+An older workflow preflight used the wrong Unity login API (`email` instead of `username`) and could fail even when secrets were correct. **Push the latest workflow** before debugging credentials.
+
+If **Build Android AAB** still fails on activation:
 
 1. Sign in at [id.unity.com](https://id.unity.com) with the **same** email + password.
 2. **Google sign-in only?** Hub login ≠ CI password.  

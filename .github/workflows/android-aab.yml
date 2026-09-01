@@ -59,32 +59,6 @@ jobs:
           fi
           echo "Required Unity secrets are configured."
 
-      - name: Preflight Unity login
-        env:
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          payload=$(python3 -c 'import json,os; print(json.dumps({"email":os.environ["UNITY_EMAIL"],"password":os.environ["UNITY_PASSWORD"],"remember_me":True}))')
-          code=$(curl -sS -o /tmp/unity-login.json -w "%{http_code}" \
-            -H "Content-Type: application/json" \
-            -d "$payload" \
-            https://core.cloud.unity3d.com/api/login || true)
-          if [ "$code" = "200" ] || [ "$code" = "201" ]; then
-            echo "Unity login preflight OK."
-            exit 0
-          fi
-          echo "::error::Unity login failed (HTTP $code). UNITY_EMAIL / UNITY_PASSWORD are rejected by Unity."
-          echo ""
-          echo "Fix checklist:"
-          echo "  • Test login at https://id.unity.com with the same email + password"
-          echo "  • Google sign-in only? Set a Unity password: id.unity.com → Security"
-          echo "  • Use letters and numbers only in UNITY_PASSWORD (GameCI breaks on special chars)"
-          echo "  • Re-create secrets with no leading/trailing spaces"
-          echo "  • Re-copy UNITY_LICENSE from C:\\ProgramData\\Unity\\Unity_lic.ulf (full file)"
-          echo "  • Or run workflow 'Generate Unity ALF (manual license)' and use license.unity3d.com"
-          exit 1
-
       - name: Free disk space
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
