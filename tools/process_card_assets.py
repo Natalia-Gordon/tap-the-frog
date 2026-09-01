@@ -61,8 +61,74 @@ def flood_punch_from_border(px, w, h, punch_fn):
     return seen
 
 
+def punch_jpeg_halo(px, w, h, passes=6):
+    """Remove near-white / gray JPEG fringe that touches transparent pixels."""
+    def is_halo(r, g, b, a):
+        if a < 35:
+            return True
+        chroma = max(r, g, b) - min(r, g, b)
+        luma = (r + g + b) / 3.0
+        if chroma <= 40 and luma >= 155:
+            return True
+        if r >= 215 and g >= 205 and b >= 185 and chroma < 55:
+            return True
+        if a < 210 and luma > 150 and chroma < 50:
+            return True
+        return False
+
+    for _ in range(passes):
+        to_clear = []
+        for y in range(h):
+            for x in range(w):
+                r, g, b, a = px[x, y]
+                if a < 8:
+                    continue
+                if not is_halo(r, g, b, a):
+                    continue
+                touches_clear = False
+                for dy in (-2, -1, 0, 1, 2):
+                    for dx in (-2, -1, 0, 1, 2):
+                        if dx == 0 and dy == 0:
+                            continue
+                        nx, ny = x + dx, y + dy
+                        if nx < 0 or ny < 0 or nx >= w or ny >= h or px[nx, ny][3] < 30:
+                            touches_clear = True
+                            break
+                    if touches_clear:
+                        break
+                if touches_clear:
+                    to_clear.append((x, y))
+        for x, y in to_clear:
+            px[x, y] = (0, 0, 0, 0)
+
+
+def remove_tiny_specs(px, w, h, max_pixels=20):
+    """Drop isolated cutout crumbs left after JPEG punch."""
+    visited = [[False] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            if visited[y][x] or px[x, y][3] < 40:
+                continue
+            q = deque([(x, y)])
+            visited[y][x] = True
+            cells = [(x, y)]
+            while q:
+                cx, cy = q.popleft()
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if nx < 0 or ny < 0 or nx >= w or ny >= h or visited[ny][nx]:
+                        continue
+                    if px[nx, ny][3] < 40:
+                        continue
+                    visited[ny][nx] = True
+                    q.append((nx, ny))
+                    cells.append((nx, ny))
+            if len(cells) <= max_pixels:
+                for cx, cy in cells:
+                    px[cx, cy] = (0, 0, 0, 0)
+
+
 def is_exterior_white(r, g, b):
-    return r > 230 and g > 230 and b > 225
+    return r > 210 and g > 210 and b > 200
 
 
 def is_card_ink(r, g, b):
@@ -539,6 +605,361 @@ def process_jump_game_bg():
         _save_art_png(im, "jump_game_bg.png")
 
     process_jump_cloud_sprites()
+    process_jump_rules_popup()
+    process_jump_timer()
+
+
+def process_jump_timer():
+    """Bake stopwatch HUD from docs/timer.jfif (preferred) / taimer.jfif.
+
+    Keep the yellow disc behind the icon. Punch only the white page corners to alpha.
+    """
+    docs = os.path.join(BASE, "docs")
+    src = _first_existing(
+        docs,
+        ("timer.jfif", "timer.jpg", "timer.png", "taimer.jfif", "taimer.jpg", "taimer.png"),
+    )
+    if src is None:
+        print("jump timer: source missing (docs/timer.jfif)")
+        return
+
+    im = Image.open(src).convert("RGBA")
+    w, h = im.size
+    px = im.load()
+
+    def is_yellow_disc(r, g, b):
+        # Mustard/gold circle behind the timer — must be preserved.
+        return r >= 190 and g >= 130 and b <= 120 and r > g > b and (r - b) >= 70
+
+    def is_white_page(r, g, b, a=255):
+        if a < 8:
+            return True
+        if is_yellow_disc(r, g, b):
+            return False
+        chroma = max(r, g, b) - min(r, g, b)
+        luma = (r + g + b) / 3.0
+        dist = ((255 - r) ** 2 + (255 - g) ** 2 + (255 - b) ** 2) ** 0.5
+        if dist < 42:
+            return True
+        if chroma <= 18 and luma >= 230:
+            return True
+        if chroma <= 22 and min(r, g, b) >= 235:
+            return True
+        return False
+
+    flood_punch_from_border(px, w, h, is_white_page)
+
+    # Peel white AA fringe next to transparency only — never touch yellow.
+    for _ in range(4):
+        to_clear = []
+        for y in range(h):
+            for x in range(w):
+                r, g, b, a = px[x, y]
+                if a < 8 or is_yellow_disc(r, g, b):
+                    continue
+                chroma = max(r, g, b) - min(r, g, b)
+                luma = (r + g + b) / 3.0
+                if not (chroma <= 22 and luma >= 220):
+                    continue
+                touches_clear = False
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        if dx == 0 and dy == 0:
+                            continue
+                        nx, ny = x + dx, y + dy
+                        if nx < 0 or ny < 0 or nx >= w or ny >= h or px[nx, ny][3] < 20:
+                            touches_clear = True
+                            break
+                    if touches_clear:
+                        break
+                if touches_clear:
+                    to_clear.append((x, y))
+        for x, y in to_clear:
+            px[x, y] = (0, 0, 0, 0)
+
+    minx, miny, maxx, maxy = w, h, 0, 0
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] > 20:
+                minx = min(minx, x)
+                miny = min(miny, y)
+                maxx = max(maxx, x)
+                maxy = max(maxy, y)
+
+    if maxx <= minx or maxy <= miny:
+        print("jump timer: empty after punch")
+        return
+
+    cropped = im.crop((minx, miny, maxx + 1, maxy + 1))
+    cropped = _cap_max_side(cropped, 768)
+    _save_art_png(cropped, "jump_timer.png")
+    print(f"timer: {os.path.basename(src)} -> jump_timer.png {cropped.size}")
+
+
+def process_jump_rules_popup():
+    """Bake parchment rules popup from docs/jump-the-frog-popup.jfif.
+
+    Keep parchment opaque. Transparent only outside the frame.
+    Strip JPEG black/white speck grid from the exterior.
+    """
+    docs = os.path.join(BASE, "docs")
+    src = _first_existing(
+        docs,
+        (
+            "jump-the-frog-popup.jfif",
+            "jump-the-frog-popup.png",
+            "jump-the-frog-popup.jpg",
+            "jump-the-frg-klalim.jfif",
+            "jump-the-frg-klalim.jpg",
+            "jump-the-frg-klalim.png",
+        ),
+    )
+    if src is None:
+        print("rules popup: source missing")
+        return
+
+    im = Image.open(src).convert("RGBA")
+    w, h = im.size
+    px = im.load()
+
+    def is_parchment(r, g, b):
+        return r >= 210 and g >= 190 and b >= 150 and r >= g >= b and (r - b) >= 18
+
+    def is_art_color(r, g, b):
+        chroma = max(r, g, b) - min(r, g, b)
+        if g > r + 15 and g > b + 10:
+            return True  # green pads / leaves / button
+        if b > r + 20 and b > g - 10:
+            return True  # blue splash
+        if r > g + 10 and g >= b and chroma >= 12:
+            return True  # brown wood
+        if is_parchment(r, g, b):
+            return True
+        return False
+
+    def is_page_backdrop(r, g, b, a=255):
+        if a < 8:
+            return True
+        if is_parchment(r, g, b):
+            return False
+        chroma = max(r, g, b) - min(r, g, b)
+        luma = (r + g + b) / 3.0
+        if is_art_color(r, g, b):
+            return False
+        # White / pale page + black-and-white speck grid connected to border.
+        if chroma <= 22 and luma >= 160:
+            return True
+        if chroma <= 28 and min(r, g, b) >= 220:
+            return True
+        if chroma <= 24 and luma <= 70:
+            return True
+        if chroma <= 18 and luma <= 110:
+            return True
+        return False
+
+    flood_punch_from_border(px, w, h, is_page_backdrop)
+
+    # Keep art-colored components; drop gray/black/white speck islands.
+    visited = [[False] * w for _ in range(h)]
+    keep = set()
+    for y in range(h):
+        for x in range(w):
+            if visited[y][x] or px[x, y][3] < 40:
+                continue
+            q = deque([(x, y)])
+            visited[y][x] = True
+            cells = [(x, y)]
+            while q:
+                cx, cy = q.popleft()
+                for nx, ny in (
+                    (cx + 1, cy),
+                    (cx - 1, cy),
+                    (cx, cy + 1),
+                    (cx, cy - 1),
+                    (cx + 1, cy + 1),
+                    (cx + 1, cy - 1),
+                    (cx - 1, cy + 1),
+                    (cx - 1, cy - 1),
+                ):
+                    if nx < 0 or ny < 0 or nx >= w or ny >= h or visited[ny][nx]:
+                        continue
+                    if px[nx, ny][3] < 40:
+                        continue
+                    visited[ny][nx] = True
+                    q.append((nx, ny))
+                    cells.append((nx, ny))
+            if len(cells) < 80:
+                continue
+            art = sum(1 for cx, cy in cells if is_art_color(*px[cx, cy][:3]))
+            art_ratio = art / len(cells)
+            if len(cells) >= 8000 or art_ratio >= 0.42:
+                keep.update(cells)
+
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] >= 40 and (x, y) not in keep:
+                px[x, y] = (0, 0, 0, 0)
+
+    def is_solid_art(r, g, b):
+        """True only for real painted body / ink — not pale JPEG fringe."""
+        if is_parchment(r, g, b):
+            return True
+        chroma = max(r, g, b) - min(r, g, b)
+        luma = (r + g + b) / 3.0
+        if g > r + 20 and g > b + 14 and chroma >= 26 and luma <= 205:
+            return True  # lily / leaf / button green
+        if r > g + 12 and g >= b - 10 and chroma >= 18 and luma <= 165:
+            return True  # wood + parchment ink outline
+        if b > r + 28 and b > g + 10 and chroma >= 30 and luma <= 205:
+            return True  # water splash body
+        return False
+
+    # Shave pale/dark JPEG fringe glued to the cutout (tinted white/gray/black dots & lines).
+    for _ in range(10):
+        to_clear = []
+        for y in range(h):
+            for x in range(w):
+                r, g, b, a = px[x, y]
+                if a < 8 or is_solid_art(r, g, b):
+                    continue
+                near = False
+                for dy in (-2, -1, 0, 1, 2):
+                    for dx in (-2, -1, 0, 1, 2):
+                        if dx == 0 and dy == 0:
+                            continue
+                        nx, ny = x + dx, y + dy
+                        if nx < 0 or ny < 0 or nx >= w or ny >= h or px[nx, ny][3] < 20:
+                            near = True
+                            break
+                    if near:
+                        break
+                if near:
+                    to_clear.append((x, y))
+        if not to_clear:
+            break
+        for x, y in to_clear:
+            px[x, y] = (0, 0, 0, 0)
+
+    # One more tight pass: any non-solid pixel directly adjacent to clear.
+    for _ in range(4):
+        to_clear = []
+        for y in range(h):
+            for x in range(w):
+                r, g, b, a = px[x, y]
+                if a < 8 or is_solid_art(r, g, b):
+                    continue
+                for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if nx < 0 or ny < 0 or nx >= w or ny >= h or px[nx, ny][3] < 20:
+                        to_clear.append((x, y))
+                        break
+        if not to_clear:
+            break
+        for x, y in to_clear:
+            px[x, y] = (0, 0, 0, 0)
+
+    # Drop leftover speck islands (keep real splash blobs that are solid art).
+    visited2 = [[False] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            if visited2[y][x] or px[x, y][3] < 40:
+                continue
+            q = deque([(x, y)])
+            visited2[y][x] = True
+            cells = [(x, y)]
+            solid_n = 0
+            while q:
+                cx, cy = q.popleft()
+                if is_solid_art(*px[cx, cy][:3]):
+                    solid_n += 1
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if nx < 0 or ny < 0 or nx >= w or ny >= h or visited2[ny][nx]:
+                        continue
+                    if px[nx, ny][3] < 40:
+                        continue
+                    visited2[ny][nx] = True
+                    q.append((nx, ny))
+                    cells.append((nx, ny))
+            n = len(cells)
+            if n >= 20000:
+                continue
+            if n <= 1200 and solid_n / n < 0.35:
+                for cx, cy in cells:
+                    px[cx, cy] = (0, 0, 0, 0)
+
+    # Last crumbs: tiny islands + remaining B/W pixels on the cutout edge.
+    visited3 = [[False] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            if visited3[y][x] or px[x, y][3] < 40:
+                continue
+            q = deque([(x, y)])
+            visited3[y][x] = True
+            cells = [(x, y)]
+            while q:
+                cx, cy = q.popleft()
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if nx < 0 or ny < 0 or nx >= w or ny >= h or visited3[ny][nx]:
+                        continue
+                    if px[nx, ny][3] < 40:
+                        continue
+                    visited3[ny][nx] = True
+                    q.append((nx, ny))
+                    cells.append((nx, ny))
+            if len(cells) < 60:
+                for cx, cy in cells:
+                    px[cx, cy] = (0, 0, 0, 0)
+
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a < 40 or is_parchment(r, g, b):
+                continue
+            chroma = max(r, g, b) - min(r, g, b)
+            luma = (r + g + b) / 3.0
+            if chroma > 28 or not (luma >= 200 or luma <= 55):
+                continue
+            if any(
+                nx < 0 or ny < 0 or nx >= w or ny >= h or px[nx, ny][3] < 20
+                for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
+            ):
+                px[x, y] = (0, 0, 0, 0)
+
+    exterior = set()
+    q = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            if px[x, y][3] < 40:
+                exterior.add((x, y))
+                q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if (x, y) in exterior:
+                continue
+            if px[x, y][3] < 40:
+                exterior.add((x, y))
+                q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if nx < 0 or ny < 0 or nx >= w or ny >= h or (nx, ny) in exterior:
+                continue
+            if px[nx, ny][3] >= 40:
+                continue
+            exterior.add((nx, ny))
+            q.append((nx, ny))
+
+    fill = (248, 232, 196, 255)
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] < 40 and (x, y) not in exterior:
+                px[x, y] = fill
+            elif px[x, y][3] > 0 and is_parchment(*px[x, y][:3]):
+                r, g, b, _ = px[x, y]
+                px[x, y] = (r, g, b, 255)
+
+    im = _crop_alpha_bounds(im)
+    _save_art_png(im, "jump_rules_popup.png")
+    print(f"rules popup: {os.path.basename(src)} → jump_rules_popup.png ({im.size[0]}x{im.size[1]})")
 
 
 def process_jump_cloud_sprites(max_clouds=8):
@@ -812,10 +1233,60 @@ def _compose_cloud_strip(sheet, out_w=2048, out_h=320):
     return canvas
 
 
+def process_frog_with_clock():
+    """Bake docs/frog_with_clock.jfif → transparent frog_with_clock.png (exact aspect)."""
+    docs = os.path.join(BASE, "docs")
+    src = _first_existing(docs, ("frog_with_clock.jfif", "frog_with_clock.png", "frog_with_clock.jpg"))
+    if src is None:
+        print("frog_with_clock: source missing")
+        return
+
+    im = Image.open(src).convert("RGBA")
+    w, h = im.size
+    px = im.load()
+
+    def is_bg(r, g, b, a=255):
+        if a < 8:
+            return True
+        chroma = max(r, g, b) - min(r, g, b)
+        luma = (r + g + b) / 3.0
+        if min(r, g, b) >= 245 and chroma <= 12:
+            return True
+        if min(r, g, b) >= 235 and chroma <= 18 and luma >= 240:
+            return True
+        return False
+
+    flood_punch_from_border(px, w, h, is_bg)
+    for _ in range(3):
+        to_clear = []
+        for y in range(h):
+            for x in range(w):
+                r, g, b, a = px[x, y]
+                if a < 8:
+                    continue
+                chroma = max(r, g, b) - min(r, g, b)
+                luma = (r + g + b) / 3.0
+                if chroma > 20 or luma < 230:
+                    continue
+                if any(
+                    nx < 0 or ny < 0 or nx >= w or ny >= h or px[nx, ny][3] < 20
+                    for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
+                ):
+                    to_clear.append((x, y))
+        for x, y in to_clear:
+            px[x, y] = (0, 0, 0, 0)
+
+    im = _crop_alpha_bounds(im)
+    _save_art_png(im, "frog_with_clock.png")
+    print(f"frog_with_clock: {os.path.basename(src)} → frog_with_clock.png ({im.size[0]}x{im.size[1]})")
+
+
 if __name__ == "__main__":
     process_game_card()
     process_star("star.jfif", "star_active.png")
     process_star("star-deactivated.jfif", "star_inactive.png")
     process_jump_buttons_pair()
     process_lily_pad()
+    process_jump_timer()
     process_jump_game_bg()
+    process_frog_with_clock()

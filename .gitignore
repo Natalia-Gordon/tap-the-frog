@@ -30,6 +30,14 @@
 *.ap_
 *.dex
 *.so
+*.keystore
+tools/tapthefrog-release.keystore
+tools/android-sdk.env
+tools/openjdk-17/
+tools/microsoft-jdk-17.zip
+tools/commandlinetools-win.zip
+tools/_jdk_extract/
+tools/_sdk_cmdline/
 
 .vs/
 .gradle/

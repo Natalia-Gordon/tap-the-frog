@@ -13,7 +13,6 @@ namespace TapTheFrog.UI
         Text _trophyBadge;
         Button _frogButton;
         GameObject _settingsRoot;
-        GameObject _dailyRoot;
         GameObject _achievementsRoot;
 
         void Start()
@@ -33,8 +32,8 @@ namespace TapTheFrog.UI
             services.Progress.OnChanged += RefreshHud;
             RefreshHud();
 
-            if (services.Clocks.IsDailyAvailable())
-                ShowDailyBonus(canvas.transform);
+            // Looping BGM from hub onward (DontDestroyOnLoad — no restart between screens).
+            services.Audio.EnsureBackgroundMusic();
         }
 
         void OnDestroy()
@@ -69,17 +68,9 @@ namespace TapTheFrog.UI
 
         void BuildTopBar(Transform parent)
         {
-            // Clocks chip — top left
-            var clocks = UiFactory.GlossyChip(parent, "Clocks", new Vector2(0, 1), new Vector2(36, -28),
-                new Vector2(210, 78));
-            var clockIcon = UiFactory.Box(clocks, "Icon", new Vector2(-62, 0), new Vector2(52, 52), Color.clear);
-            var cImg = clockIcon.GetComponent<Image>();
-            cImg.sprite = UiFactory.ClockIconSprite;
-            cImg.color = Color.white;
-            cImg.preserveAspect = true;
-            _clocksText = UiFactory.Text(
-                UiFactory.Box(clocks, "Label", new Vector2(30, 0), new Vector2(120, 54), Color.clear),
-                "ClocksText", "× 15", 36, Color.white);
+            // Clocks chip — top left (baked stopwatch from docs/taimer.jfif)
+            UiFactory.ClocksChip(parent, "Clocks", new Vector2(0, 1), new Vector2(36, -28),
+                new Vector2(220, 84), UiFactory.ChipBrown, out _clocksText, "× 15", 36, 50f);
 
             // Title — big animated cartoon header for kids
             var titleRoot = UiFactory.Box(parent, "Title", new Vector2(0, 400), new Vector2(980, 200), Color.clear);
@@ -145,7 +136,7 @@ namespace TapTheFrog.UI
             frogBtn.onClick.AddListener(OnFrogClick);
             _frogButton = frogBtn;
             UiKeyboard.WireSubmit(frogBtn, activateWhenUnfocused: true,
-                canSubmit: () => _settingsRoot == null && _dailyRoot == null && _achievementsRoot == null);
+                canSubmit: () => _settingsRoot == null && _achievementsRoot == null);
             Invoke(nameof(FocusFrog), 0.1f);
         }
 
@@ -279,45 +270,6 @@ namespace TapTheFrog.UI
             });
             UiKeyboard.WireSubmit(close, activateWhenUnfocused: true);
             UiKeyboard.FocusSelectable(close);
-        }
-
-        void ShowDailyBonus(Transform parent)
-        {
-            if (_dailyRoot != null)
-                Destroy(_dailyRoot);
-
-            _dailyRoot = new GameObject("DailyBonus");
-            _dailyRoot.transform.SetParent(parent, false);
-            var overlay = UiFactory.Panel(_dailyRoot.transform, "Dim", new Color(0, 0, 0, 0.45f));
-
-            var modal = UiFactory.Box(overlay, "Modal", Vector2.zero, new Vector2(720, 520),
-                UiFactory.Cream, true);
-            UiFactory.Text(UiFactory.Box(modal, "Header", new Vector2(0, 180), new Vector2(640, 100), Color.clear),
-                "HeaderText",
-                "Play the game every day and increase your daily Clocks bonus!",
-                28, UiFactory.Charcoal);
-
-            var frog = UiFactory.Box(modal, "Frog", new Vector2(0, 20), new Vector2(180, 180), Color.clear);
-            var existing = frog.GetComponent<Image>();
-            existing.sprite = UiFactory.FrogSprite();
-            existing.color = Color.white;
-            existing.preserveAspect = true;
-
-            UiFactory.Text(UiFactory.Box(modal, "ClocksArt", new Vector2(0, -90), new Vector2(300, 40), Color.clear),
-                "ClocksArtText", "× × ×  +5", 30, Color.white);
-
-            var ok = UiFactory.Button(modal, "OK", new Vector2(0, -180), new Vector2(260, 80),
-                UiFactory.ChipBrown, "OK", 40);
-            ok.onClick.AddListener(() =>
-            {
-                GameServices.Instance.Clocks.TryClaimDaily(5);
-                GameServices.Instance.Audio.PlaySuccess();
-                Destroy(_dailyRoot);
-                _dailyRoot = null;
-                RefreshHud();
-            });
-            UiKeyboard.WireSubmit(ok, activateWhenUnfocused: true);
-            UiKeyboard.FocusSelectable(ok);
         }
 
         void ShowSettings(Transform parent)

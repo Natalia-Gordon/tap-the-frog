@@ -65,6 +65,12 @@ namespace TapTheFrog.UI
             BuildDots(canvas.transform);
             BuildNavBar(canvas.transform);
             Refresh(true);
+
+            if (GameFlow.Instance.PendingNoClocksFlash)
+            {
+                GameFlow.Instance.PendingNoClocksFlash = false;
+                FlashNoClocks();
+            }
         }
 
         void BuildSilhouettes(Transform parent)
@@ -89,16 +95,9 @@ namespace TapTheFrog.UI
 
         void BuildHud(Transform parent)
         {
-            var clocks = UiFactory.GlossyChip(parent, "Clocks", new Vector2(0, 1), new Vector2(32, -24),
-                new Vector2(200, 72), UiFactory.CarouselBrown);
-            var clockIcon = UiFactory.Box(clocks, "Icon", new Vector2(-60, 0), new Vector2(48, 48), Color.clear);
-            var cImg = clockIcon.GetComponent<Image>();
-            cImg.sprite = UiFactory.ClockIconSprite;
-            cImg.color = Color.white;
-            cImg.preserveAspect = true;
-            _clocksHud = UiFactory.Text(
-                UiFactory.Box(clocks, "Label", new Vector2(26, 0), new Vector2(110, 50), Color.clear),
-                "ClocksText", "× " + GameServices.Instance.Clocks.Clocks, 34, Color.white);
+            UiFactory.ClocksChip(parent, "Clocks", new Vector2(0, 1), new Vector2(32, -24),
+                new Vector2(210, 80), UiFactory.CarouselBrown, out _clocksHud,
+                "× " + GameServices.Instance.Clocks.Clocks, 34, 48f);
 
             var titleRoot = UiFactory.Box(parent, "Title", new Vector2(0, 390), new Vector2(820, 72), Color.clear);
             titleRoot.gameObject.SetActive(false);
@@ -457,8 +456,7 @@ namespace TapTheFrog.UI
 
             GameServices.Instance.Audio.PlayClick();
             var before = GameFlow.Instance.Current;
-            GameFlow.Instance.PlaySelected(def);
-            // PlaySelected may no-op when out of clocks (non-dev builds).
+            GameFlow.Instance.RequestPlay(def);
             if (GameFlow.Instance.Current == before)
                 FlashNoClocks();
         }

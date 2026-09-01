@@ -19,6 +19,7 @@ namespace TapTheFrog.Core
 
         public AppScreen Current { get; private set; } = AppScreen.Splash;
         public MiniGameDef SelectedGame { get; private set; }
+        public bool PendingNoClocksFlash { get; set; }
         public event Action<AppScreen> OnScreenChanged;
 
         GameObject _activeRoot;
@@ -48,6 +49,12 @@ namespace TapTheFrog.Core
         public void ShowHub() => Switch(AppScreen.Hub);
         public void ShowCarousel() => Switch(AppScreen.Carousel);
 
+        /// <summary>Carousel card tap — enter the mini-game (rules popup lives on the game screen).</summary>
+        public void RequestPlay(MiniGameDef def)
+        {
+            PlaySelected(def);
+        }
+
         public void PlaySelected(MiniGameDef def)
         {
             SelectedGame = def;
@@ -61,6 +68,7 @@ namespace TapTheFrog.Core
             if (!services.Clocks.TrySpend(1))
             {
                 Debug.Log("Not enough clocks.");
+                PendingNoClocksFlash = true;
                 return;
             }
 

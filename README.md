@@ -142,15 +142,27 @@ Assets/_Project/
   Scenes/Boot.unity   Entry scene
 ```
 
-### Android
+### Android / Google Play
+
+**Prerequisites (once):** Unity Hub → Editor **6000.5.9f1** → **Add modules** → enable **Android Build Support**, **OpenJDK**, **Android SDK & NDK**.
 
 ```powershell
-.\scripts\build-android.ps1 -Aab
-# או
-.\scripts\build-android.ps1 -Apk
+# Optional: full module install from repo tools (admin / UAC)
+.\scripts\install-unity-android.ps1
+
+# First release: create upload keystore (back it up!)
+.\scripts\create-android-keystore.ps1
+$env:TAPTHEFROG_KEYSTORE_PASS = "your-password"
+$env:TAPTHEFROG_KEY_PASS      = "your-password"
+
+# Build signed AAB for Play Store
+.\scripts\publish-google-play.ps1
 ```
 
-פלט: `Builds/Android/` — להעלאה ל־Google Play (מומלץ Internal testing קודם).
+Output: `Builds/Android/TapTheFrog_1.0.0.aab`  
+Upload guide: [docs/google-play-publish.md](docs/google-play-publish.md)
+
+Or Unity menu: **Tap the Frog → Build Android AAB (Release)**
 
 ---
 

@@ -5,6 +5,18 @@ using UnityEngine.UI;
 
 namespace TapTheFrog.UI
 {
+    public readonly struct CartoonTextPalette
+    {
+        public readonly Color Top;
+        public readonly Color Bottom;
+
+        public CartoonTextPalette(Color top, Color bottom)
+        {
+            Top = top;
+            Bottom = bottom;
+        }
+    }
+
     public static class UiFactory
     {
         static Sprite _whiteSprite;
@@ -21,12 +33,16 @@ namespace TapTheFrog.UI
         static Sprite _frogSprite;
         static Sprite _frogSideSprite;
         static Sprite _frogHappySprite;
+        static Sprite _frogSurprisedSprite;
         static Sprite _pondPreviewSprite;
         static Sprite _jumpFrogCardSprite;
         static Sprite _jumpFrogLandscapeSprite;
         static Sprite _jumpOneButtonSprite;
         static Sprite _jumpDoubleButtonSprite;
         static Sprite _lilyPadSprite;
+        static Sprite _jumpRulesPopupSprite;
+        static Sprite _jumpTimerSprite;
+        static Sprite _frogWithClockSprite;
         static Sprite _jumpGameBgSprite;
         static Sprite _jumpBgSkySprite;
         static Sprite _jumpBgHillsSprite;
@@ -73,6 +89,24 @@ namespace TapTheFrog.UI
         public static readonly Color TrophyGold = new Color(1f, 0.82f, 0.18f);
         public static readonly Color Ink = Charcoal;
         public static readonly Color RankFill = new Color(1f, 0.72f, 0.18f);
+
+        // Rounded bubble promo copy (hub daily bonus, rules popup).
+        public static readonly Color KidsBubbleFill = new Color(1f, 0.93f, 0.38f);
+        public static readonly Color KidsBubbleOutline = new Color(0.36f, 0.20f, 0.09f, 0.95f);
+
+        // Cartoon gradient rules copy (reference: green / pink / gold + black stroke).
+        public static readonly Color CartoonStroke = new Color(0.03f, 0.02f, 0.02f, 1f);
+        public static readonly Color CartoonDropShadow = new Color(0.12f, 0.08f, 0.04f, 0.85f);
+        public static readonly CartoonTextPalette CartoonGreen = new CartoonTextPalette(
+            new Color(0.48f, 0.88f, 0.10f), new Color(0.30f, 0.62f, 0.06f));
+        public static readonly CartoonTextPalette CartoonPink = new CartoonTextPalette(
+            new Color(0.96f, 0.26f, 0.28f), new Color(0.78f, 0.12f, 0.14f));
+        public static readonly CartoonTextPalette CartoonGold = new CartoonTextPalette(
+            new Color(1f, 0.76f, 0.06f), new Color(0.86f, 0.50f, 0.02f));
+        public static readonly CartoonTextPalette CartoonBrown = new CartoonTextPalette(
+            new Color(0.62f, 0.38f, 0.20f), new Color(0.42f, 0.24f, 0.11f));
+        public static readonly CartoonTextPalette CartoonWhite = new CartoonTextPalette(
+            new Color(1f, 1f, 1f), new Color(0.92f, 0.92f, 0.90f));
 
         // Carousel reference (docs/24644.jpg) — warm brown UI + lime cards
         public static readonly Color CarouselBrown = new Color(0.58f, 0.34f, 0.20f);
@@ -154,7 +188,7 @@ namespace TapTheFrog.UI
                 return _starEmpty;
             }
         }
-        public static Sprite ClockIconSprite => _clockIcon ??= MakeClockIcon();
+        public static Sprite ClockIconSprite => JumpTimerSprite ?? (_clockIcon ??= MakeClockIcon());
         public static Sprite ArrowLeftSprite => _arrowLeft ??= MakeArrowLeft();
         public static Sprite ArrowRightSprite => _arrowRight ??= MakeArrowRight();
         public static Sprite HintArrowSprite => _hintArrow ??= MakeHintArrow();
@@ -168,6 +202,12 @@ namespace TapTheFrog.UI
             _lilyPadSprite ??= LoadArtSprite("lily_pad", "lily_pad.png");
         public static Sprite JumpGameBgSprite =>
             _jumpGameBgSprite ??= LoadArtSprite("jump_game_bg", "jump_game_bg.png");
+        public static Sprite JumpRulesPopupSprite =>
+            _jumpRulesPopupSprite ??= LoadArtSprite("jump_rules_popup", "jump_rules_popup.png");
+        public static Sprite JumpTimerSprite =>
+            _jumpTimerSprite ??= LoadArtSpriteSharp("jump_timer", "jump_timer.png");
+        public static Sprite FrogWithClockSprite =>
+            _frogWithClockSprite ??= LoadArtSprite("frog_with_clock", "frog_with_clock.png");
         public static Sprite JumpBgSkySprite =>
             _jumpBgSkySprite ??= LoadArtSprite("jump_bg_clouds", "jump_bg_clouds.png", "jump_bg_sky.png");
         public static Sprite JumpBgHillsSprite =>
@@ -385,7 +425,7 @@ namespace TapTheFrog.UI
             colors.highlightedColor = Color.Lerp(color, Color.white, 0.18f);
             colors.pressedColor = Color.Lerp(color, Color.black, 0.12f);
             btn.colors = colors;
-            Text(rt, "Label", label, fontSize, Color.white);
+            GameText(rt, "Label", label, fontSize, Color.white, TextAnchor.MiddleCenter, hardShadow: false);
             UiKeyboard.WireSubmit(btn);
             return btn;
         }
@@ -576,41 +616,13 @@ namespace TapTheFrog.UI
             return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
 
-        /// <summary>White title with thin black outline — carousel reference style.</summary>
-        public static Text CarouselTitle(Transform parent, string name, string content, int fontSize)
-        {
-            var outline = new Color(0.06f, 0.06f, 0.06f, 0.92f);
-            foreach (var o in new[]
-                     {
-                         new Vector2(2, -2), new Vector2(-2, -2), new Vector2(2, 2), new Vector2(-2, 2),
-                         new Vector2(0, -2), new Vector2(0, 2), new Vector2(-2, 0), new Vector2(2, 0)
-                     })
-            {
-                var edge = Text(parent, name + "Edge" + o.x + "_" + o.y, content, fontSize, outline,
-                    TextAnchor.MiddleCenter, false, false);
-                edge.rectTransform.anchoredPosition = o;
-            }
-
-            return Text(parent, name, content, fontSize, Color.white, TextAnchor.MiddleCenter, false, false);
-        }
+        /// <summary>White title — hub-style cartoon text.</summary>
+        public static Text CarouselTitle(Transform parent, string name, string content, int fontSize) =>
+            GameText(parent, name, content, fontSize, Color.white);
 
         /// <summary>Game name on the green card header band.</summary>
-        public static Text CardTitle(Transform parent, string name, string content, int fontSize = 28)
-        {
-            var outline = new Color(0.12f, 0.22f, 0.02f, 0.85f);
-            foreach (var o in new[]
-                     {
-                         new Vector2(1, -1), new Vector2(-1, -1), new Vector2(1, 1), new Vector2(-1, 1),
-                         new Vector2(0, -1), new Vector2(0, 1)
-                     })
-            {
-                var edge = Text(parent, name + "Edge" + o.x + "_" + o.y, content, fontSize, outline,
-                    TextAnchor.MiddleCenter, false, false);
-                edge.rectTransform.anchoredPosition = o;
-            }
-
-            return Text(parent, name, content, fontSize, Color.white, TextAnchor.MiddleCenter, false, false);
-        }
+        public static Text CardTitle(Transform parent, string name, string content, int fontSize = 28) =>
+            GameText(parent, name, content, fontSize, Color.white);
 
         public static RectTransform GlossyChip(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
             Vector2 size)
@@ -633,31 +645,89 @@ namespace TapTheFrog.UI
             return chip;
         }
 
-        public static Text Text(Transform parent, string name, string content, int fontSize, Color color,
-            TextAnchor align = TextAnchor.MiddleCenter, bool shadowed = false, bool cartoon = false)
+        /// <summary>Glossy chip + baked stopwatch (docs/taimer.jfif) on the left + value text on the right.</summary>
+        public static RectTransform ClocksChip(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
+            Vector2 size, Color faceColor, out Text valueText, string initialValue, int fontSize = 34,
+            float iconMaxHeight = 52f)
         {
-            if (shadowed)
+            var chip = GlossyChip(parent, name, anchor, anchoredPos, size, faceColor);
+            PlaceClockChipContents(chip, size, initialValue, fontSize, iconMaxHeight, out valueText);
+            return chip;
+        }
+
+        static void PlaceClockChipContents(RectTransform chip, Vector2 size, string initialValue, int fontSize,
+            float iconMaxHeight, out Text valueText)
+        {
+            var sprite = JumpTimerSprite ?? ClockIconSprite;
+            var aspect = sprite != null && sprite.rect.height > 0f ? sprite.rect.width / sprite.rect.height : 0.92f;
+            // Match clock height to the digit size so they read as one HUD unit.
+            var iconH = Mathf.Min(size.y - 8f, Mathf.Max(iconMaxHeight, fontSize * 1.08f));
+            var iconW = iconH * aspect;
+            var iconX = -size.x * 0.5f + iconW * 0.5f + 10f;
+
+            var clockIcon = Box(chip, "Icon", new Vector2(iconX, 1f), new Vector2(iconW, iconH), Color.clear);
+            var cImg = clockIcon.GetComponent<Image>();
+            cImg.sprite = sprite;
+            cImg.color = Color.white;
+            cImg.preserveAspect = true;
+            cImg.raycastTarget = false;
+            if (cImg.sprite != null && cImg.sprite.texture != null)
             {
-                // Soft drop + chunky kids outline for cartoon titles
-                var outline = new Color(0.08f, 0.12f, 0.05f, 0.85f);
-                foreach (var o in new[]
-                         {
-                             new Vector2(3, -3), new Vector2(-2, 0), new Vector2(2, 0),
-                             new Vector2(0, -2), new Vector2(0, 2)
-                         })
-                {
-                    var edge = Text(parent, name + "Outline" + o.x + "_" + o.y, content, fontSize, outline, align,
-                        false, cartoon);
-                    edge.rectTransform.anchoredPosition = o;
-                }
+                cImg.sprite.texture.filterMode = FilterMode.Trilinear;
+                cImg.sprite.texture.anisoLevel = 4;
             }
 
+            // Tight gap; lift numbers slightly for optical vertical center.
+            var gap = Mathf.Max(6f, fontSize * 0.22f);
+            var labelW = Mathf.Max(48f, size.x - iconW - gap - 14f);
+            var iconRight = iconX + iconW * 0.5f;
+            var labelX = iconRight + gap + labelW * 0.5f;
+            var labelBox = Box(chip, "Label", new Vector2(labelX, 4f), new Vector2(labelW, size.y - 2f), Color.clear);
+            valueText = GameText(labelBox, "Value", initialValue, fontSize, Color.white, TextAnchor.MiddleLeft,
+                strokePx: 0, hardShadow: false);
+        }
+
+        static readonly Vector2[] CartoonCardinalStroke =
+        {
+            new(1f, 0f), new(-1f, 0f), new(0f, 1f), new(0f, -1f)
+        };
+
+        static void GameStyleMetrics(int fontSize, out int strokePx, out Vector2 shadowOff)
+        {
+            if (fontSize >= 80)
+            {
+                strokePx = 2;
+                shadowOff = new Vector2(5f, -5f);
+                return;
+            }
+
+            if (fontSize >= 34)
+            {
+                strokePx = 2;
+                shadowOff = new Vector2(4f, -4f);
+                return;
+            }
+
+            if (fontSize >= 18)
+            {
+                strokePx = 1;
+                shadowOff = new Vector2(3f, -3f);
+                return;
+            }
+
+            strokePx = 1;
+            shadowOff = new Vector2(2f, -2f);
+        }
+
+        static Text CreateTextLayer(Transform parent, string name, string content, int fontSize, Color color,
+            TextAnchor align)
+        {
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
             var rt = go.GetComponent<RectTransform>();
             Stretch(rt);
             var text = go.AddComponent<Text>();
-            text.font = cartoon ? ResolveCartoonFont() : ResolveFont();
+            text.font = ResolveCartoonFont();
             text.text = content;
             text.fontSize = fontSize;
             text.fontStyle = FontStyle.Bold;
@@ -669,6 +739,60 @@ namespace TapTheFrog.UI
             return text;
         }
 
+        /// <summary>Hub logo style — rounded bold font, black stroke, optional hard bottom-right shadow.</summary>
+        public static Text GameText(Transform parent, string name, string content, int fontSize, Color fill,
+            TextAnchor align = TextAnchor.MiddleCenter, int? strokePx = null, Vector2? shadowOffset = null,
+            bool hardShadow = true)
+        {
+            GameStyleMetrics(fontSize, out var defaultStroke, out var defaultShadow);
+            var stroke = strokePx ?? defaultStroke;
+            var shadow = shadowOffset ?? defaultShadow;
+
+            if (hardShadow)
+            {
+                var shadowLayer = CreateTextLayer(parent, name + "_Sh", content, fontSize, Color.black, align);
+                shadowLayer.rectTransform.anchoredPosition = shadow;
+            }
+
+            for (var ring = 1; ring <= stroke; ring++)
+            {
+                for (var i = 0; i < CartoonCardinalStroke.Length; i++)
+                {
+                    var o = CartoonCardinalStroke[i] * ring;
+                    var strokeLayer = CreateTextLayer(parent, name + "_O" + ring + "_" + i, content, fontSize,
+                        CartoonStroke, align);
+                    strokeLayer.rectTransform.anchoredPosition = o;
+                }
+            }
+
+            var text = CreateTextLayer(parent, name, content, fontSize, fill, align);
+            text.transform.SetAsLastSibling();
+            return text;
+        }
+
+        /// <summary>All UI labels use the hub cartoon style (shadowed / cartoon flags kept for compatibility).</summary>
+        public static Text Text(Transform parent, string name, string content, int fontSize, Color color,
+            TextAnchor align = TextAnchor.MiddleCenter, bool shadowed = false, bool cartoon = false,
+            Color? outlineColor = null) =>
+            GameText(parent, name, content, fontSize, color, align);
+
+        /// <summary>Yellow rounded promo copy — hub / rules popup.</summary>
+        public static Text BubbleText(Transform parent, string name, string content, int fontSize, Color fill,
+            TextAnchor align = TextAnchor.MiddleCenter, float outlinePx = 2f) =>
+            GameText(parent, name, content, fontSize, fill, align, Mathf.Max(1, Mathf.RoundToInt(outlinePx)));
+
+        /// <summary>Thicker promo title.</summary>
+        public static Text BubbleTitleText(Transform parent, string name, string content, int fontSize, Color fill,
+            TextAnchor align = TextAnchor.MiddleCenter) =>
+            GameText(parent, name, content, fontSize, fill, align, 2);
+
+        /// <summary>Colored cartoon label — green / gold / pink palettes.</summary>
+        public static Text CartoonText(Transform parent, string name, string content, int fontSize,
+            CartoonTextPalette palette, TextAnchor align = TextAnchor.MiddleCenter, float outlinePx = 1f,
+            bool hardShadow = true) =>
+            GameText(parent, name, content, fontSize, palette.Top, align,
+                Mathf.Max(0, Mathf.RoundToInt(outlinePx)), null, hardShadow);
+
         public static void SetText(Text text, string content)
         {
             if (text == null)
@@ -677,13 +801,17 @@ namespace TapTheFrog.UI
             if (text.transform.parent == null)
                 return;
 
-            // Sync drop-shadow / outline siblings created by Text(..., shadowed: true)
+            var baseName = text.gameObject.name;
             for (var i = 0; i < text.transform.parent.childCount; i++)
             {
                 var child = text.transform.parent.GetChild(i);
                 if (child == text.transform)
                     continue;
-                if (!child.name.StartsWith(text.gameObject.name))
+                var childName = child.name;
+                if (!childName.StartsWith(baseName))
+                    continue;
+                if (childName != baseName + "_Sh" && !childName.StartsWith(baseName + "_O")
+                    && !childName.StartsWith(baseName + "Outline") && !childName.StartsWith(baseName + "Edge"))
                     continue;
                 var sibling = child.GetComponent<Text>();
                 if (sibling != null)
@@ -700,14 +828,14 @@ namespace TapTheFrog.UI
 
             _cartoonFont = Font.CreateDynamicFontFromOSFont(new[]
             {
+                "Arial Rounded MT Bold",
                 "Comic Sans MS",
                 "Segoe Print",
                 "MV Boli",
                 "Comic Sans",
-                "Arial Rounded MT Bold",
                 "Trebuchet MS",
                 "Arial"
-            }, 64);
+            }, 96);
             if (_cartoonFont != null)
                 return _cartoonFont;
 
@@ -735,7 +863,8 @@ namespace TapTheFrog.UI
             colors.highlightedColor = Color.Lerp(color, Color.white, 0.15f);
             colors.pressedColor = Color.Lerp(color, Color.black, 0.15f);
             btn.colors = colors;
-            Text(rt, "Label", label, fontSize, Color.white);
+            // White fill + hard black shadow reads as a pale/white halo on bright buttons.
+            GameText(rt, "Label", label, fontSize, Color.white, TextAnchor.MiddleCenter, hardShadow: false);
             UiKeyboard.WireSubmit(btn);
             return btn;
         }
@@ -905,6 +1034,26 @@ namespace TapTheFrog.UI
 
             _frogHappySprite = FrogSprite();
             return _frogHappySprite;
+        }
+
+        public static Sprite FrogSurprisedSprite()
+        {
+            if (_frogSurprisedSprite != null)
+                return _frogSurprisedSprite;
+
+            _frogSurprisedSprite = LoadSpriteFromPngFile("frog_surprised.png");
+            if (_frogSurprisedSprite != null)
+                return _frogSurprisedSprite;
+
+            var fromResources = Resources.Load<Sprite>("Art/frog_surprised");
+            if (fromResources != null)
+            {
+                _frogSurprisedSprite = fromResources;
+                return _frogSurprisedSprite;
+            }
+
+            _frogSurprisedSprite = FrogSprite();
+            return _frogSurprisedSprite;
         }
 
         /// <summary>
@@ -1461,6 +1610,19 @@ namespace TapTheFrog.UI
             return null;
         }
 
+        /// <summary>HUD icons — mipmaps + trilinear so small on-screen clocks stay sharp.</summary>
+        static Sprite LoadArtSpriteSharp(string resourceName, params string[] fileNames)
+        {
+            foreach (var fileName in fileNames)
+            {
+                var sprite = LoadSpriteFromPngFile(fileName, keyWhite: false, generateMips: true);
+                if (sprite != null)
+                    return sprite;
+            }
+
+            return LoadArtSprite(resourceName, fileNames);
+        }
+
         static Sprite CropLoadedArtSprite(Sprite sprite) =>
             sprite != null ? CropSpriteToOpaque(sprite) : null;
 
@@ -1556,7 +1718,7 @@ namespace TapTheFrog.UI
             tex.Apply();
         }
 
-        static Sprite LoadSpriteFromPngFile(string fileName, bool keyWhite = false)
+        static Sprite LoadSpriteFromPngFile(string fileName, bool keyWhite = false, bool generateMips = false)
         {
             var candidates = new[]
             {
@@ -1572,10 +1734,12 @@ namespace TapTheFrog.UI
                 try
                 {
                     var bytes = File.ReadAllBytes(path);
-                    var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                    var tex = new Texture2D(2, 2, TextureFormat.RGBA32, generateMips);
                     if (!tex.LoadImage(bytes))
                         continue;
-                    tex.filterMode = FilterMode.Bilinear;
+                    tex.filterMode = generateMips ? FilterMode.Trilinear : FilterMode.Bilinear;
+                    tex.anisoLevel = generateMips ? 4 : 1;
+                    tex.wrapMode = TextureWrapMode.Clamp;
                     if (keyWhite)
                         KeyWhiteTransparent(tex);
                     var sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f),

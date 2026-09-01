@@ -41,9 +41,17 @@ namespace TapTheFrog.Core
 
             var audioGo = new GameObject("Audio");
             audioGo.transform.SetParent(transform);
-            var source = audioGo.AddComponent<AudioSource>();
-            source.playOnAwake = false;
-            Audio.Bind(source);
+
+            var sfx = audioGo.AddComponent<AudioSource>();
+            sfx.playOnAwake = false;
+
+            var musicGo = new GameObject("Music");
+            musicGo.transform.SetParent(audioGo.transform);
+            var music = musicGo.AddComponent<AudioSource>();
+            music.playOnAwake = false;
+            music.loop = true;
+
+            Audio.Bind(sfx, music, this);
         }
     }
 }

@@ -27,9 +27,6 @@ namespace TapTheFrog.UI
 
             var play = UiFactory.Button(canvas.transform, "Play", new Vector2(0, -180), new Vector2(420, 100),
                 UiFactory.SkyBlue, "OK, PLAY NOW!", 40);
-            var label = play.GetComponentInChildren<Text>();
-            if (label != null)
-                label.color = Color.white;
 
             _playButton = play;
             play.onClick.AddListener(OnPlay);

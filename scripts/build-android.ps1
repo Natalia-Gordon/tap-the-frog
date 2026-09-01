@@ -5,6 +5,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 $projectPath = Resolve-Path (Join-Path $PSScriptRoot "..")
+$envFile = Join-Path $projectPath "tools\android-sdk.env"
+if (Test-Path $envFile) {
+    Write-Host "Loading $envFile"
+    . $envFile
+}
 
 function Find-UnityEditor {
     $roots = @(
@@ -32,6 +37,46 @@ if (-not $Aab -and -not $Apk) { $Aab = $true }
 $unity = Find-UnityEditor
 if (-not $unity) {
     Write-Error "Unity Editor not found. Install Unity 6/2022.3 with Android Build Support via Unity Hub, then re-run."
+}
+
+function Find-AndroidJdk {
+    $candidates = @(
+        $env:TAPTHEFROG_ANDROID_JDK,
+        $env:JAVA_HOME,
+        (Join-Path $projectPath "tools\openjdk-17"),
+        (Join-Path (Split-Path $unity -Parent) "Data\PlaybackEngines\AndroidPlayer\OpenJDK")
+    )
+    foreach ($jdk in $candidates) {
+        if ($jdk -and (Test-Path (Join-Path $jdk "bin\java.exe"))) { return $jdk }
+    }
+    $pattern = "$env:ProgramFiles\Unity\Hub\Editor\*\Editor\Data\PlaybackEngines\AndroidPlayer\OpenJDK"
+    $dirs = Get-Item $pattern -ErrorAction SilentlyContinue
+    foreach ($d in @($dirs)) {
+        $java = Join-Path $d.FullName "bin\java.exe"
+        if (Test-Path $java) { return $d.FullName }
+    }
+    return $null
+}
+
+$jdk = Find-AndroidJdk
+if ($jdk) {
+    $env:JAVA_HOME = $jdk
+    $env:Path = "$jdk\bin;$env:Path"
+    Write-Host "JAVA_HOME: $jdk"
+} else {
+    Write-Warning "OpenJDK not found. Run: .\scripts\install-android-sdk.ps1"
+}
+
+$sdk = $env:TAPTHEFROG_ANDROID_SDK
+if (-not $sdk) { $sdk = $env:ANDROID_SDK_ROOT }
+if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA "Android\Sdk" }
+if (Test-Path $sdk) {
+    $env:ANDROID_HOME = $sdk
+    $env:ANDROID_SDK_ROOT = $sdk
+    $env:TAPTHEFROG_ANDROID_SDK = $sdk
+    Write-Host "ANDROID_SDK: $sdk"
+} else {
+    Write-Warning "Android SDK not found. Run: .\scripts\install-android-sdk.ps1"
 }
 
 $method = if ($Aab) { "TapTheFrog.Editor.CommandLineBuild.BuildAndroidAab" } else { "TapTheFrog.Editor.CommandLineBuild.BuildAndroidApk" }

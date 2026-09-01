@@ -30,6 +30,7 @@ namespace TapTheFrog.Editor
             PlayerSettings.productName = "Tap the Frog";
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.nataliagordon.tapthefrog");
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel35;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.allowedAutorotateToPortrait = false;
@@ -46,6 +47,10 @@ namespace TapTheFrog.Editor
         public static bool Build(bool appBundle, bool release)
         {
             ConfigureAndroid();
+            AndroidSdkSetup.ApplyExternalToolPaths();
+            if (release)
+                AndroidSigning.TryApplyReleaseSigning();
+
             Directory.CreateDirectory(OutputDir);
             EditorUserBuildSettings.buildAppBundle = appBundle;
             EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
