@@ -1,0 +1,234 @@
+# Android build environment — Tap the Frog
+
+Setup for **local Windows builds** and **GitHub Actions CI**.  
+Play Store upload steps: [google-play-publish.md](google-play-publish.md)
+
+| Item | Value |
+|------|--------|
+| Unity Editor | **6000.5.9f1** |
+| Package id | `com.nataliagordon.tapthefrog` |
+| Target SDK | Android API **35** |
+| Min SDK | API **24** |
+| Output (release) | `Builds/Android/TapTheFrog_1.0.0.aab` |
+
+---
+
+## 1. Unity Editor
+
+1. Install [Unity Hub](https://unity.com/download).
+2. **Installs → Install Editor → 6000.5.9f1**.
+3. Enable modules (either path below):
+   - **Unity Hub:** add **Android Build Support**, **OpenJDK**, **Android SDK & NDK Tools**
+   - **Or** use the repo script in [§2](#2-android-sdk--jdk-windows) (downloads JDK + SDK into standard paths)
+
+### Personal license (required for builds)
+
+1. Unity Hub → **Settings → Licenses → Add → Get a free personal license**  
+   (click **Add** even if a license already appears — this creates the CI `.ulf` file).
+2. License files on Windows:
+   - **CI / GameCI:** `C:\ProgramData\Unity\Unity_lic.ulf` ← use this for `UNITY_LICENSE`
+   - Hub entitlement (do **not** paste into CI): `%LOCALAPPDATA%\Unity\licenses\UnityEntitlementLicense.xml`
+
+Open the `.ulf` file: **Win+R** → `C:\ProgramData\Unity\Unity_lic.ulf` → copy **all** contents.
+
+---
+
+## 2. Android SDK + JDK (Windows)
+
+One-time install from the repo root:
+
+```powershell
+.\scripts\install-android-sdk.ps1
+```
+
+This script:
+
+| Step | Result |
+|------|--------|
+| Downloads OpenJDK 17 | `tools/openjdk-17/` |
+| Downloads Android cmdline-tools | `%LOCALAPPDATA%\Android\Sdk` |
+| Accepts SDK licenses | automatic |
+| Installs packages | platform-tools, `platforms;android-35`, `build-tools;35.0.0`, `ndk;27.2.12479018` |
+| Writes env file | `tools/android-sdk.env` (gitignored) |
+
+`build-android.ps1` loads `tools/android-sdk.env` automatically.
+
+### Verify install
+
+```powershell
+Test-Path "$env:LOCALAPPDATA\Android\Sdk\platforms\android-35"
+Test-Path "$env:LOCALAPPDATA\Android\Sdk\build-tools\35.0.0"
+Test-Path "tools\openjdk-17\bin\java.exe"
+```
+
+All should return `True`.
+
+### If install fails
+
+- Re-run `.\scripts\install-android-sdk.ps1` (skips already-installed packages).
+- Transient download errors: wait and re-run.
+- Unity Editor can also point to the SDK via **Edit → Preferences → External Tools** (or let `AndroidSdkSetup` set paths at build time).
+
+---
+
+## 3. Release keystore (first time only)
+
+```powershell
+.\scripts\create-android-keystore.ps1
+```
+
+Creates `tools/tapthefrog-release.keystore` (gitignored). **Back it up** — losing it blocks all future Play Store updates for this app.
+
+Set passwords for the current PowerShell session (or Windows user env vars):
+
+```powershell
+$env:TAPTHEFROG_KEYSTORE_PASS = "your-store-password"
+$env:TAPTHEFROG_KEY_PASS      = "your-key-password"   # can match store pass
+```
+
+---
+
+## 4. Local release build
+
+```powershell
+.\scripts\publish-google-play.ps1
+```
+
+Or Unity menu: **Tap the Frog → Build Android AAB (Release)**
+
+Debug APK only:
+
+```powershell
+.\scripts\build-android.ps1 -Apk
+```
+
+**Notes**
+
+- Close Unity Editor before batch builds (otherwise the script may abort).
+- Without keystore/passwords, Unity uses a **debug** keystore (OK for local APK, not for Play Store upload).
+
+---
+
+## 5. GitHub Actions CI
+
+Workflows:
+
+| Workflow | Purpose |
+|----------|---------|
+| `Verify Unity License` | Quick activation test |
+| `Build Android AAB` | Full signed AAB → **Artifacts** |
+| `Generate Unity ALF (manual license)` | Fallback if `.ulf` from Hub does not work in CI |
+
+### 5.1 GitHub Secrets
+
+**Repo → Settings → Secrets and variables → Actions**
+
+Helper (local, prints what to paste — does not upload secrets):
+
+```powershell
+.\scripts\setup-github-ci-secrets.ps1
+```
+
+#### Unity (required)
+
+| Secret | Value |
+|--------|--------|
+| `UNITY_LICENSE` | Full contents of `Unity_lic.ulf` (XML starting with `<?xml`) |
+| `UNITY_EMAIL` | Unity ID email (exact address from [id.unity.com](https://id.unity.com)) |
+| `UNITY_PASSWORD` | Unity ID password |
+
+**Unity Pro / Plus:** use `UNITY_SERIAL` + `UNITY_EMAIL` + `UNITY_PASSWORD` (no `UNITY_LICENSE`).
+
+#### Android signing (required for Play Store AAB)
+
+| Secret | Value |
+|--------|--------|
+| `TAPTHEFROG_KEYSTORE_BASE64` | Base64 of `tools/tapthefrog-release.keystore` |
+| `TAPTHEFROG_KEYSTORE_PASS` | Store password |
+| `TAPTHEFROG_KEY_PASS` | Key password (can match store) |
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("tools\tapthefrog-release.keystore")) | Set-Clipboard
+```
+
+### 5.2 CI run order
+
+1. Push workflow changes to `main` / `master`.
+2. Add/update secrets.
+3. **Actions → Verify Unity License → Run workflow**
+4. If green → **Actions → Build Android AAB**
+5. Download AAB from **Artifacts**.
+
+---
+
+## 6. Troubleshooting notes
+
+### HTTP 401 — `Failed to login`
+
+Unity rejected `UNITY_EMAIL` / `UNITY_PASSWORD` before any build runs.
+
+1. Sign in at [id.unity.com](https://id.unity.com) with the **same** email + password.
+2. **Google sign-in only?** Hub login ≠ CI password.  
+   Go to **id.unity.com → Security → set a Unity password**, then use that in `UNITY_PASSWORD`.
+3. **Special characters:** GameCI often fails on `!@#$%` in passwords. Use **letters + numbers only** for CI.
+4. Re-create secrets with **no** leading/trailing spaces.
+5. `UNITY_EMAIL` must be the Unity ID **email**, not a display name.
+
+### `Failed to activate ULF license` / entitlement errors
+
+Usually caused by failed login (no access token), or wrong license file.
+
+- `UNITY_LICENSE` must be **`Unity_lic.ulf`**, not `UnityEntitlementLicense.xml`.
+- Re-activate in Hub: **Licenses → Add → Get a free personal license**, then re-copy `.ulf`.
+
+### Manual license fallback (Personal)
+
+1. **Actions → Generate Unity ALF (manual license)**
+2. Download artifact → upload `.alf` at [license.unity3d.com/manual](https://license.unity3d.com/manual)
+3. Paste downloaded `.ulf` into `UNITY_LICENSE` secret
+4. Re-run **Verify Unity License**
+
+### `androidAppBundle` workflow warning
+
+Use `androidExportType: androidAppBundle` in `game-ci/unity-builder@v4` (not `androidAppBundle: true`).
+
+### Node 20 deprecation warning
+
+Informational only from GitHub Actions; not a build failure.
+
+### Local: `JDK not found`
+
+Run `.\scripts\install-android-sdk.ps1` or install **OpenJDK** via Unity Hub Android module.
+
+### Local: Unity Editor open
+
+Close the Editor before `.\scripts\build-android.ps1` or `publish-google-play.ps1`.
+
+---
+
+## 7. Paths reference
+
+| Path | Purpose |
+|------|---------|
+| `tools/openjdk-17/` | OpenJDK 17 (gitignored) |
+| `tools/android-sdk.env` | `JAVA_HOME`, `ANDROID_SDK_ROOT` for scripts (gitignored) |
+| `%LOCALAPPDATA%\Android\Sdk` | Android SDK |
+| `tools/tapthefrog-release.keystore` | Upload key (gitignored) |
+| `C:\ProgramData\Unity\Unity_lic.ulf` | Unity license for CI |
+| `Builds/Android/` | APK / AAB output |
+| `.github/workflows/android-aab.yml` | CI build workflow |
+
+### Gitignored (do not commit)
+
+- `tools/openjdk-17/`
+- `tools/android-sdk.env`
+- `tools/*.keystore`
+- `Builds/`
+
+---
+
+## External links
+
+- [GameCI activation](https://game.ci/docs/github/activation/)
+- [GameCI common issues](https://game.ci/docs/troubleshooting/common-issues/)
+- [Google Play Console](https://play.google.com/console)

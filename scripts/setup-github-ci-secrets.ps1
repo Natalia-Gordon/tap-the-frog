@@ -29,7 +29,9 @@ if ($ulf) {
 }
 
 Write-Host "UNITY_EMAIL / UNITY_PASSWORD" -ForegroundColor Green
-Write-Host "  Your Unity account login (same account as Unity Hub)."
+Write-Host "  Must be your Unity ID email + password (test at https://id.unity.com)."
+Write-Host "  If you sign in with Google: id.unity.com -> Security -> set a Unity password."
+Write-Host "  CI password should be letters+numbers only (no !@# etc.) — GameCI breaks on special chars."
 Write-Host ""
 
 $keystore = Join-Path $PSScriptRoot "..\tools\tapthefrog-release.keystore" | Resolve-Path -ErrorAction SilentlyContinue
@@ -49,4 +51,5 @@ if ($keystore) {
 }
 
 Write-Host ""
-Write-Host "After adding secrets, run: Actions → Verify Unity License" -ForegroundColor Cyan
+Write-Host "Full guide: docs\android-environment.md" -ForegroundColor Cyan
+Write-Host "After adding secrets, run: Actions -> Verify Unity License" -ForegroundColor Cyan

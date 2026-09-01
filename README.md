@@ -144,25 +144,29 @@ Assets/_Project/
 
 ### Android / Google Play
 
-**Prerequisites (once):** Unity Hub → Editor **6000.5.9f1** → **Add modules** → enable **Android Build Support**, **OpenJDK**, **Android SDK & NDK**.
+Environment setup (SDK, JDK, keystore, CI secrets, troubleshooting): **[docs/android-environment.md](docs/android-environment.md)**  
+Play Store upload: **[docs/google-play-publish.md](docs/google-play-publish.md)**
+
+Quick start:
 
 ```powershell
-# Optional: full module install from repo tools (admin / UAC)
-.\scripts\install-unity-android.ps1
+# 1. Android SDK + OpenJDK (once)
+.\scripts\install-android-sdk.ps1
 
-# First release: create upload keystore (back it up!)
+# 2. Upload keystore (once — back it up!)
 .\scripts\create-android-keystore.ps1
 $env:TAPTHEFROG_KEYSTORE_PASS = "your-password"
 $env:TAPTHEFROG_KEY_PASS      = "your-password"
 
-# Build signed AAB for Play Store
+# 3. Signed AAB for Play Store
 .\scripts\publish-google-play.ps1
+
+# 4. GitHub CI secrets helper (optional)
+.\scripts\setup-github-ci-secrets.ps1
 ```
 
 Output: `Builds/Android/TapTheFrog_1.0.0.aab`  
-Upload guide: [docs/google-play-publish.md](docs/google-play-publish.md)
-
-Or Unity menu: **Tap the Frog → Build Android AAB (Release)**
+Unity menu: **Tap the Frog → Build Android AAB (Release)**
 
 ---
 

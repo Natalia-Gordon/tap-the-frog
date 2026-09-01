@@ -3,6 +3,8 @@
 Package: `com.nataliagordon.tapthefrog`  
 Version: **1.0.0** (versionCode **1**)
 
+**Environment setup (SDK, JDK, keystore, CI):** [android-environment.md](android-environment.md)
+
 ## 1. Build signed AAB (Windows)
 
 ### First time — create upload keystore
@@ -74,45 +76,12 @@ For each update:
 
 ## CI (optional)
 
-GitHub Actions workflow `.github/workflows/android-aab.yml` builds a signed AAB when secrets are configured.
+Full environment setup, secrets, and troubleshooting: **[docs/android-environment.md](android-environment.md)**.
 
-### 1. Unity license (required)
+Summary:
 
-GameCI must activate Unity before building. Add **GitHub → Settings → Secrets and variables → Actions**:
+1. Run `.\scripts\setup-github-ci-secrets.ps1` locally to see what to paste into GitHub Secrets.
+2. Required secrets: `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`, plus `TAPTHEFROG_KEYSTORE_*` for signed AAB.
+3. Workflows: **Verify Unity License** → **Build Android AAB**.
 
-**Personal (free) license**
-
-1. In **Unity Hub → Preferences → Licenses**, click **Add** → **Get a free personal license** (even if a license already appears).
-2. Copy the `.ulf` file contents:
-   - Windows: `C:\ProgramData\Unity\Unity_lic.ulf`
-   - Mac: `/Library/Application Support/Unity/Unity_lic.ulf`
-3. Create secrets:
-   - `UNITY_LICENSE` — full contents of `Unity_lic.ulf`
-   - `UNITY_EMAIL` — Unity account email
-   - `UNITY_PASSWORD` — Unity account password
-
-**Unity Pro / Plus**
-
-- `UNITY_SERIAL` — serial from [Unity Subscriptions](https://id.unity.com/en/subscriptions)
-- `UNITY_EMAIL`, `UNITY_PASSWORD` — same as above  
-- Do **not** set `UNITY_LICENSE` for professional licenses.
-
-Docs: [GameCI activation](https://game.ci/docs/github/activation/)
-
-### 2. Android signing (required for Play Store upload)
-
-After `.\scripts\create-android-keystore.ps1`:
-
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("tools\tapthefrog-release.keystore")) | Set-Clipboard
-```
-
-Add secrets:
-
-- `TAPTHEFROG_KEYSTORE_BASE64` — keystore file as base64 (paste from clipboard)
-- `TAPTHEFROG_KEYSTORE_PASS` — store password
-- `TAPTHEFROG_KEY_PASS` — key password (can match store pass)
-
-### 3. Run workflow
-
-Push to `main`/`master` or **Actions → Build Android AAB → Run workflow**. Download the AAB from **Artifacts**.
+If CI fails with **HTTP 401**, fix Unity login (Google sign-in → set Unity password; use alphanumeric password only). See §6 in [android-environment.md](android-environment.md).
