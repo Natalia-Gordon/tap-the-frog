@@ -1,8 +1,10 @@
-# Generates a manual-activation .alf file for Unity Personal CI.
+# Fallback: generate a manual-activation .alf file (GameCI v2 action).
+# Prefer copying Unity_lic.ulf locally — see docs/android-environment.md
+#
 # 1. Run this workflow
 # 2. Download the "unity-alf" artifact
 # 3. Upload the .alf at https://license.unity3d.com/manual
-# 4. Copy the downloaded .ulf contents into GitHub secret UNITY_LICENSE
+# 4. Paste the downloaded .ulf into GitHub secret UNITY_LICENSE
 name: Generate Unity ALF (manual license)
 
 on:
@@ -13,6 +15,8 @@ jobs:
     name: Generate ALF
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - name: Validate email/password secrets
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -25,14 +29,11 @@ jobs:
           fi
           echo "Email secret is set (${#UNITY_EMAIL} chars)."
 
-      - uses: game-ci/unity-activate@v4
-        id: activate
-        continue-on-error: true
+      - uses: game-ci/unity-request-activation-file@v2
+        id: getManualLicenseFile
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          unityVersion: 6000.5.9f1
 
       - name: Upload manual activation file
         uses: actions/upload-artifact@v4
@@ -46,14 +47,10 @@ jobs:
       - name: Next steps
         if: always()
         run: |
-          echo "If activation failed with HTTP 401:"
-          echo "  1. Sign in at https://id.unity.com with UNITY_EMAIL + UNITY_PASSWORD"
-          echo "  2. If you use Google sign-in: id.unity.com → Security → set a Unity password"
-          echo "  3. Use letters+numbers only in UNITY_PASSWORD (no special characters)"
-          echo "  4. Update GitHub secrets and re-run"
-          echo ""
           echo "If a .alf file was uploaded:"
           echo "  1. Download artifact unity-alf"
           echo "  2. Upload .alf at https://license.unity3d.com/manual"
           echo "  3. Paste downloaded .ulf into UNITY_LICENSE secret"
           echo "  4. Run Verify Unity License, then Build Android AAB"
+          echo ""
+          echo "Easier: copy C:\\ProgramData\\Unity\\Unity_lic.ulf locally into UNITY_LICENSE (see docs/android-environment.md)"

@@ -115,9 +115,11 @@ Workflows:
 
 | Workflow | Purpose |
 |----------|---------|
-| `Verify Unity License` | Quick activation test |
-| `Build Android AAB` | Full signed AAB → **Artifacts** |
-| `Generate Unity ALF (manual license)` | Fallback if `.ulf` from Hub does not work in CI |
+| `Verify Unity License` | Tests `UNITY_EMAIL` / `UNITY_PASSWORD` against Unity login API |
+| `Build Android AAB` | Full signed AAB via `game-ci/unity-builder@v4` (activation built-in) |
+| `Generate Unity ALF (manual license)` | Fallback `.alf` → [license.unity3d.com/manual](https://license.unity3d.com/manual) |
+
+> **Note:** There is no `game-ci/unity-activate@v4`. Activation is handled inside `unity-builder@v4`.
 
 ### 5.1 GitHub Secrets
 
