@@ -6,9 +6,15 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+$projectRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+$envFile = Join-Path $projectRoot "tools\android-sdk.env"
+if (Test-Path $envFile) { . $envFile }
+
 function Find-Keytool {
     $candidates = @(
-        "$env:JAVA_HOME\bin\keytool.exe",
+        $env:TAPTHEFROG_ANDROID_JDK,
+        $env:JAVA_HOME,
+        (Join-Path $projectRoot "tools\openjdk-17"),
         (Get-Command keytool -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
     )
     $unityHub = "$env:ProgramFiles\Unity\Hub\Editor"
@@ -19,7 +25,13 @@ function Find-Keytool {
     }
 
     foreach ($c in $candidates) {
-        if ($c -and (Test-Path $c)) { return $c }
+        if (-not $c) { continue }
+        if ($c -like "*keytool.exe") {
+            if (Test-Path $c) { return $c }
+            continue
+        }
+        $keytool = Join-Path $c "bin\keytool.exe"
+        if (Test-Path $keytool) { return $keytool }
     }
     return $null
 }
@@ -32,11 +44,14 @@ if (Test-Path $KeystorePath) {
 $keytool = Find-Keytool
 if (-not $keytool) {
     Write-Error @"
-keytool not found. Install JDK or Unity Android Build Support (OpenJDK), then re-run.
-Or create manually:
-  keytool -genkeypair -v -keystore tools/tapthefrog-release.keystore -alias tapthefrog -keyalg RSA -keysize 2048 -validity 10000
+keytool not found. Run from repo root:
+  .\scripts\install-android-sdk.ps1
+Then re-run:
+  .\scripts\create-android-keystore.ps1
 "@
 }
+
+Write-Host "Using keytool: $keytool"
 
 $dir = Split-Path $KeystorePath -Parent
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
