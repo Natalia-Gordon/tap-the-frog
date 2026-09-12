@@ -48,7 +48,15 @@ function Ensure-AndroidSdk([string]$jdk) {
     $env:Path = "$jdk\bin;$env:Path"
 
     New-Item -ItemType Directory -Force -Path $SdkRoot | Out-Null
-    $cmdlineLatest = Join-Path $SdkRoot "cmdline-tools\latest\bin\sdkmanager.bat"
+    $cmdlineDir = Join-Path $SdkRoot "cmdline-tools"
+    $cmdlineLatest = Join-Path $cmdlineDir "latest\bin\sdkmanager.bat"
+    if (-not (Test-Path $cmdlineLatest)) {
+        $bootstrap = Get-ChildItem $cmdlineDir -Directory -Filter "latest-*" -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending | Select-Object -First 1
+        if ($bootstrap) {
+            $cmdlineLatest = Join-Path $bootstrap.FullName "bin\sdkmanager.bat"
+        }
+    }
     if (-not (Test-Path $cmdlineLatest)) {
         $zip = Join-Path $toolsDir "commandlinetools-win.zip"
         $url = "https://dl.google.com/android/repository/commandlinetools-win-11076708_latest.zip"
@@ -60,38 +68,47 @@ function Ensure-AndroidSdk([string]$jdk) {
         if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
         Expand-Archive -Path $zip -DestinationPath $staging -Force
         $src = Join-Path $staging "cmdline-tools"
-        $dest = Join-Path $SdkRoot "cmdline-tools\latest"
-        New-Item -ItemType Directory -Force -Path (Split-Path $dest -Parent) | Out-Null
-        if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+        $dest = Join-Path $cmdlineDir "latest"
+        New-Item -ItemType Directory -Force -Path $cmdlineDir | Out-Null
+        if (Test-Path $dest) {
+            try { Remove-Item $dest -Recurse -Force -ErrorAction Stop }
+            catch { throw "Cannot replace $dest (close Android Studio / sdkmanager), then re-run." }
+        }
         Move-Item $src $dest
         Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
+        $cmdlineLatest = Join-Path $dest "bin\sdkmanager.bat"
     }
 
     Write-Host "Accepting Android SDK licenses..."
     $yes = ("y`n" * 80)
     $yes | & $cmdlineLatest --sdk_root=$SdkRoot --licenses 2>&1 | Out-Null
 
-    Write-Host "Installing SDK packages (platform-tools, API 35, build-tools, NDK)..."
+    Write-Host "Installing SDK packages (platform-tools, API 36, build-tools, NDK, CMake)..."
     $packages = @(
         "platform-tools",
-        "platforms;android-35",
-        "build-tools;35.0.0",
-        "ndk;27.2.12479018"
+        "platforms;android-36",
+        "build-tools;36.0.0",
+        "ndk;27.2.12479018",
+        "cmake;3.22.1"
     )
     foreach ($pkg in $packages) {
         if ($pkg -eq "platform-tools" -and (Test-Path (Join-Path $SdkRoot "platform-tools"))) {
             Write-Host "  -> $pkg (already installed)"
             continue
         }
-        if ($pkg -eq "platforms;android-35" -and (Test-Path (Join-Path $SdkRoot "platforms\android-35"))) {
+        if ($pkg -eq "platforms;android-36" -and (Test-Path (Join-Path $SdkRoot "platforms\android-36"))) {
             Write-Host "  -> $pkg (already installed)"
             continue
         }
-        if ($pkg -eq "build-tools;35.0.0" -and (Test-Path (Join-Path $SdkRoot "build-tools\35.0.0"))) {
+        if ($pkg -eq "build-tools;36.0.0" -and (Test-Path (Join-Path $SdkRoot "build-tools\36.0.0"))) {
             Write-Host "  -> $pkg (already installed)"
             continue
         }
         if ($pkg -match "^ndk;" -and (Test-Path (Join-Path $SdkRoot "ndk"))) {
+            Write-Host "  -> $pkg (already installed)"
+            continue
+        }
+        if ($pkg -eq "cmake;3.22.1" -and (Test-Path (Join-Path $SdkRoot "cmake\3.22.1"))) {
             Write-Host "  -> $pkg (already installed)"
             continue
         }
@@ -106,6 +123,26 @@ function Ensure-AndroidSdk([string]$jdk) {
             Write-Warning "sdkmanager exit $LASTEXITCODE for $pkg (may already be installed)"
         }
     }
+
+    $cmdlineDir = Join-Path $SdkRoot "cmdline-tools"
+    $latestDir = Join-Path $cmdlineDir "latest"
+    $revFile = Join-Path $latestDir "source.properties"
+    $needsUpgrade = $true
+    if (Test-Path $revFile) {
+        foreach ($line in Get-Content $revFile) {
+            if ($line -match '^Pkg\.Revision=(.+)$') {
+                if ([double]$matches[1] -ge 16) { $needsUpgrade = $false }
+                break
+            }
+        }
+    }
+    if ($needsUpgrade) {
+        Write-Host "Installing cmdline-tools;16.0 (Unity 6 minimum)..."
+        $yes | & $cmdlineLatest --sdk_root=$SdkRoot "cmdline-tools;16.0" 2>&1 | Out-Null
+    }
+
+    . (Join-Path $PSScriptRoot "android-sdk-utils.ps1")
+    Ensure-UnityCmdlineTools -SdkRoot $SdkRoot -JdkHome $jdk
 
     return $SdkRoot
 }

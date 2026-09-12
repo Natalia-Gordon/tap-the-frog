@@ -1,0 +1,10 @@
+---
+description: Always reply to the user in English
+alwaysApply: true
+---
+
+# Language
+
+Always answer the user in **English**, regardless of the language they write in (Hebrew, etc.).
+
+You may still read/quote Hebrew store text, UI screenshots, or docs when needed — but your explanations and guidance must be in English.

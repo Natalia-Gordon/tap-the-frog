@@ -22,7 +22,7 @@ EditorUserBuildSettings:
   m_SelectedCompressionMethod: 0
   activeBuildTarget: Android
   m_ExportAsGoogleAndroidProject: 0
-  m_AndroidCreateSymbols: 0
+  m_AndroidCreateSymbols: 2
   m_AndroidBuildSystem: 1
   m_AndroidBuildAppBundle: 1
   m_AndroidUseMinSynchronousTextureCompression: 0
@@ -128,7 +128,7 @@ EditorUserBuildSettings:
   m_SelectedCompressionMethod: 0
   m_ActiveBuildTarget: Android
   m_ExportAsGoogleAndroidProject: 0
-  m_AndroidCreateSymbols: 0
+  m_AndroidCreateSymbols: 2
   m_AndroidBuildSystem: 1
   m_AndroidBuildAppBundle: 1
   m_AndroidUseMinSynchronousTextureCompression: 0

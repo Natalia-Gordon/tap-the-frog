@@ -27,7 +27,6 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         const float WorldFollowX = -520f;
         const float RefScreenW = 1920f;
         const float RefScreenH = 1080f;
-        const float BgVerticalOffset = 0f;
         const float FallTimePenalty = 5f;
         const float MaxStartSeconds = 59f;
         const int InitialPadSegments = 10;
@@ -353,10 +352,13 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
 
             BuildHud(_canvas.transform);
 
-            UiFactory.JumpOneButton(_canvas.transform, "Jump1", new Vector2(0, 0), new Vector2(40, 40),
-                () => TryJump(1));
-            UiFactory.JumpDoubleButton(_canvas.transform, "Jump2", new Vector2(1, 0), new Vector2(-40, 40),
-                () => TryJump(2));
+            var safe = UiFactory.GetSafeAreaPadding(_canvas);
+            var edge = 40f;
+            var bottom = 40f + safe.z;
+            UiFactory.JumpOneButton(_canvas.transform, "Jump1", new Vector2(0, 0),
+                new Vector2(edge + safe.x, bottom), () => TryJump(1));
+            UiFactory.JumpDoubleButton(_canvas.transform, "Jump2", new Vector2(1, 0),
+                new Vector2(-(edge + safe.y), bottom), () => TryJump(2));
         }
 
         void BuildPondBackground(Transform parent)
@@ -370,14 +372,19 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
                 UiFactory.Stretch(viewport);
                 viewport.gameObject.AddComponent<RectMask2D>();
 
-                var plate = UiFactory.Empty(viewport, "PondBg", new Vector2(0f, BgVerticalOffset),
-                    new Vector2(RefScreenW, RefScreenH));
+                // Solid underlay so letterbox/pillarbox never shows camera clear-color (blue strip).
+                var fill = UiFactory.Panel(viewport, "BgFill", new Color(0.55f, 0.82f, 0.96f, 1f));
+                fill.GetComponent<Image>().raycastTarget = false;
+
+                var plate = UiFactory.Empty(viewport, "PondBg", Vector2.zero, Vector2.zero);
                 var img = plate.gameObject.AddComponent<Image>();
                 img.sprite = bg;
                 img.color = Color.white;
-                img.preserveAspect = false;
+                img.preserveAspect = true;
                 img.type = Image.Type.Simple;
                 img.raycastTarget = false;
+                var aspect = bg.rect.height > 0f ? bg.rect.width / bg.rect.height : RefScreenW / RefScreenH;
+                UiFactory.FitSpriteCover(plate, aspect);
             }
             else
             {
@@ -482,11 +489,14 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
 
         void BuildHud(Transform parent)
         {
-            UiFactory.ClocksChip(parent, "TimerHud", new Vector2(0, 1), new Vector2(14, -14),
+            var safe = UiFactory.GetSafeAreaPadding(_canvas);
+            UiFactory.ClocksChip(parent, "TimerHud", new Vector2(0, 1),
+                new Vector2(14 + safe.x, -(14 + safe.w)),
                 new Vector2(196, 80), UiFactory.ChipBrown, out _timerText, "59", 44, 48f);
 
             var starsRow = UiFactory.Empty(parent, "StarsHud", Vector2.zero, new Vector2(260, 48));
-            UiFactory.AnchorCorner(starsRow, new Vector2(0, 1), new Vector2(28, -98), new Vector2(260, 48));
+            UiFactory.AnchorCorner(starsRow, new Vector2(0, 1),
+                new Vector2(28 + safe.x, -(98 + safe.w)), new Vector2(260, 48));
             _starSlots = new Image[5];
             for (var i = 0; i < 5; i++)
             {
@@ -501,14 +511,16 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
 
             var help = UiFactory.Button(parent, "Help", Vector2.zero, new Vector2(64, 64),
                 UiFactory.Charcoal, "?", 34);
-            UiFactory.AnchorCorner(help.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(-100, -20),
+            UiFactory.AnchorCorner(help.GetComponent<RectTransform>(), new Vector2(1, 1),
+                new Vector2(-(100 + safe.y), -(20 + safe.w)),
                 new Vector2(64, 64));
             help.onClick.AddListener(ShowHelp);
             UiKeyboard.WireSubmit(help);
 
             var pause = UiFactory.Button(parent, "Pause", Vector2.zero, new Vector2(64, 64),
                 UiFactory.Charcoal, "||", 28);
-            UiFactory.AnchorCorner(pause.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(-28, -20),
+            UiFactory.AnchorCorner(pause.GetComponent<RectTransform>(), new Vector2(1, 1),
+                new Vector2(-(28 + safe.y), -(20 + safe.w)),
                 new Vector2(64, 64));
             pause.onClick.AddListener(() =>
             {

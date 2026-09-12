@@ -144,10 +144,23 @@ Assets/_Project/
 
 ### Android / Google Play
 
-Environment setup (SDK, JDK, keystore, CI secrets, troubleshooting): **[docs/android-environment.md](docs/android-environment.md)**  
-Play Store upload: **[docs/google-play-publish.md](docs/google-play-publish.md)**
+| Piece | Value |
+|-------|--------|
+| Package id | `com.nataliagordon.tapthefrog` |
+| Version | `1.0.x` (CI sets `versionName` + `versionCode` per run) |
+| Target SDK | Android 36 |
+| Min SDK | 26 |
+| Signing | Release keystore (`tools/tapthefrog-release.keystore`) |
+| Minify | R8 enabled for **Release** (`mapping.txt` for Play) |
+| Symbols | Public IL2CPP symbols zip for Android Vitals |
+| CI | Builds AAB and can upload to **Internal testing** (AAB + mapping + symbols) |
 
-Quick start:
+Guides:
+
+- Environment (SDK, JDK, keystore, CI secrets): **[docs/android-environment.md](docs/android-environment.md)**
+- Play Console + auto-upload: **[docs/google-play-publish.md](docs/google-play-publish.md)**
+
+Quick start (local):
 
 ```powershell
 # 1. Android SDK + OpenJDK (once)
@@ -158,15 +171,26 @@ Quick start:
 $env:TAPTHEFROG_KEYSTORE_PASS = "your-password"
 $env:TAPTHEFROG_KEY_PASS      = "your-password"
 
-# 3. Signed AAB for Play Store
+# 3. Signed release AAB (R8 minify + native symbols)
 .\scripts\publish-google-play.ps1
 
 # 4. GitHub CI secrets helper (optional)
 .\scripts\setup-github-ci-secrets.ps1
 ```
 
-Output: `Builds/Android/TapTheFrog_1.0.0.aab`  
+Output (all under `Builds/Android/`):
+
+| File | Use |
+|------|-----|
+| `TapTheFrog_<version>.aab` | Play upload |
+| `mapping.txt` | R8 deobfuscation file |
+| `*-IL2CPP.symbols.zip` | Native debug symbols |
+
 Unity menu: **Tap the Frog → Build Android AAB (Release)**
+
+**CI auto-upload:** on push to `main`/`master`, workflow **Build Android AAB** builds a signed AAB and uploads it (plus mapping + symbols) to Google Play Internal testing when secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is set. Release name + notes come from versioning + `store/whatsnew/`.
+
+Display / device QA notes: **[docs/display-qa-report.md](docs/display-qa-report.md)**
 
 ---
 

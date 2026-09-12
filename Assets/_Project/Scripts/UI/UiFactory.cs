@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
@@ -244,9 +245,46 @@ namespace TapTheFrog.UI
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
+            // Landscape phones: prefer height so HUD/buttons keep size; bg uses cover-fit separately.
+            scaler.matchWidthOrHeight = 1f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             go.AddComponent<GraphicRaycaster>();
             return canvas;
+        }
+
+        /// <summary>
+        /// Safe-area padding in canvas units (left, right, bottom, top) for notch / nav / cutouts.
+        /// </summary>
+        public static Vector4 GetSafeAreaPadding(Canvas canvas)
+        {
+            if (canvas == null)
+                return Vector4.zero;
+
+            var safe = Screen.safeArea;
+            var scale = Mathf.Max(0.0001f, canvas.scaleFactor);
+            var left = safe.xMin / scale;
+            var right = (Screen.width - safe.xMax) / scale;
+            var bottom = safe.yMin / scale;
+            var top = (Screen.height - safe.yMax) / scale;
+            return new Vector4(
+                Mathf.Max(0f, left),
+                Mathf.Max(0f, right),
+                Mathf.Max(0f, bottom),
+                Mathf.Max(0f, top));
+        }
+
+        /// <summary>Sizes a child Image to cover its parent while preserving aspect (center-cropped).</summary>
+        public static void FitSpriteCover(RectTransform plate, float aspectRatio)
+        {
+            if (plate == null)
+                return;
+
+            Stretch(plate);
+            var fitter = plate.GetComponent<AspectRatioFitter>();
+            if (fitter == null)
+                fitter = plate.gameObject.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            fitter.aspectRatio = Mathf.Max(0.01f, aspectRatio);
         }
 
         public static RectTransform Panel(Transform parent, string name, Color color)
@@ -884,7 +922,7 @@ namespace TapTheFrog.UI
         {
             // Both sprites are exported from the same paired art at identical canvas size.
             const float height = 132f;
-            var sizeRef = JumpOneButtonSprite ?? JumpDoubleButtonSprite;
+            var sizeRef = sprite ?? JumpOneButtonSprite ?? JumpDoubleButtonSprite;
             var aspect = sizeRef != null && sizeRef.rect.height > 0f
                 ? sizeRef.rect.width / sizeRef.rect.height
                 : 1.79f;
@@ -894,10 +932,24 @@ namespace TapTheFrog.UI
             AnchorCorner(rt, anchor, anchoredPos, size);
 
             var img = rt.gameObject.AddComponent<Image>();
-            img.sprite = sprite;
-            img.preserveAspect = true;
-            img.type = Image.Type.Simple;
-            img.color = Color.white;
+            if (sprite != null)
+            {
+                img.sprite = sprite;
+                img.preserveAspect = true;
+                img.type = Image.Type.Simple;
+                img.color = Color.white;
+            }
+            else
+            {
+                // Fallback so a missing art asset never shows as a blank white box on device.
+                img.sprite = RoundedSprite;
+                img.type = Image.Type.Sliced;
+                img.color = KidsButton;
+                var label = name != null && name.IndexOf("2", StringComparison.Ordinal) >= 0 ? ">>" : ">";
+                GameText(rt, "Label", label, 42, Color.white, TextAnchor.MiddleCenter, hardShadow: false);
+                Debug.LogWarning("Jump button art missing for " + name + " — using fallback.");
+            }
+
             img.raycastTarget = true;
             // Full rect is clickable (transparent padding on the art still counts).
             img.alphaHitTestMinimumThreshold = 0f;
@@ -1596,6 +1648,11 @@ namespace TapTheFrog.UI
 
         static Sprite LoadArtSprite(string resourceName, params string[] fileNames)
         {
+            // Prefer Resources on device — StreamingAssets File.Exists fails inside Android APK.
+            var fromResources = LoadSpriteFromResources("Art/" + resourceName);
+            if (fromResources != null)
+                return fromResources;
+
             foreach (var fileName in fileNames)
             {
                 var sprite = LoadSpriteFromPngFile(fileName);
@@ -1603,16 +1660,16 @@ namespace TapTheFrog.UI
                     return sprite;
             }
 
-            var fromResources = LoadSpriteFromResources("Art/" + resourceName);
-            if (fromResources != null)
-                return fromResources;
-
             return null;
         }
 
         /// <summary>HUD icons — mipmaps + trilinear so small on-screen clocks stay sharp.</summary>
         static Sprite LoadArtSpriteSharp(string resourceName, params string[] fileNames)
         {
+            var fromResources = LoadSpriteFromResources("Art/" + resourceName);
+            if (fromResources != null)
+                return fromResources;
+
             foreach (var fileName in fileNames)
             {
                 var sprite = LoadSpriteFromPngFile(fileName, keyWhite: false, generateMips: true);
@@ -1729,11 +1786,34 @@ namespace TapTheFrog.UI
 
             foreach (var path in candidates)
             {
-                if (!File.Exists(path))
-                    continue;
+                byte[] bytes = null;
                 try
                 {
-                    var bytes = File.ReadAllBytes(path);
+                    if (path.Contains("://") || path.StartsWith("jar:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Android StreamingAssets live inside the APK — File.Exists always fails.
+                        using (var req = UnityEngine.Networking.UnityWebRequest.Get(path))
+                        {
+                            var op = req.SendWebRequest();
+                            while (!op.isDone)
+                            {
+                            }
+
+                            if (req.result != UnityEngine.Networking.UnityWebRequest.Result.Success)
+                                continue;
+                            bytes = req.downloadHandler.data;
+                        }
+                    }
+                    else
+                    {
+                        if (!File.Exists(path))
+                            continue;
+                        bytes = File.ReadAllBytes(path);
+                    }
+
+                    if (bytes == null || bytes.Length == 0)
+                        continue;
+
                     var tex = new Texture2D(2, 2, TextureFormat.RGBA32, generateMips);
                     if (!tex.LoadImage(bytes))
                         continue;

@@ -48,7 +48,7 @@ This script:
 | Downloads OpenJDK 17 | `tools/openjdk-17/` |
 | Downloads Android cmdline-tools | `%LOCALAPPDATA%\Android\Sdk` |
 | Accepts SDK licenses | automatic |
-| Installs packages | platform-tools, `platforms;android-35`, `build-tools;35.0.0`, `ndk;27.2.12479018` |
+| Installs packages | platform-tools, `platforms;android-36`, `build-tools;36.0.0`, `ndk;27.2.12479018`, `cmake;3.22.1` |
 | Writes env file | `tools/android-sdk.env` (gitignored) |
 
 `build-android.ps1` loads `tools/android-sdk.env` automatically.
@@ -56,8 +56,8 @@ This script:
 ### Verify install
 
 ```powershell
-Test-Path "$env:LOCALAPPDATA\Android\Sdk\platforms\android-35"
-Test-Path "$env:LOCALAPPDATA\Android\Sdk\build-tools\35.0.0"
+Test-Path "$env:LOCALAPPDATA\Android\Sdk\platforms\android-36"
+Test-Path "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0"
 Test-Path "tools\openjdk-17\bin\java.exe"
 ```
 
@@ -149,6 +149,14 @@ Helper (local, prints what to paste — does not upload secrets):
 | `TAPTHEFROG_KEYSTORE_PASS` | Store password |
 | `TAPTHEFROG_KEY_PASS` | Key password (can match store) |
 
+#### Google Play auto-upload (optional)
+
+| Secret | Value |
+|--------|--------|
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Full service-account JSON from Play Console → API access |
+
+Without this secret, CI still builds the AAB artifact but skips Play upload. Setup steps: [google-play-publish.md](google-play-publish.md) §3.
+
 ```powershell
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("tools\tapthefrog-release.keystore")) | Set-Clipboard
 ```
@@ -156,10 +164,10 @@ Helper (local, prints what to paste — does not upload secrets):
 ### 5.2 CI run order
 
 1. Push workflow changes to `main` / `master`.
-2. Add/update secrets.
+2. Add/update secrets (Unity + keystore + optional Play JSON).
 3. **Actions → Verify Unity License → Run workflow**
-4. If green → **Actions → Build Android AAB**
-5. Download AAB from **Artifacts**.
+4. If green → **Actions → Build Android AAB** (uploads to Internal testing when Play secret is set)
+5. Or download AAB from **Artifacts** for a manual Console upload.
 
 ---
 
@@ -192,7 +200,21 @@ Usually caused by failed login (no access token), or wrong license file.
 3. Paste downloaded `.ulf` into `UNITY_LICENSE` secret
 4. Re-run **Verify Unity License**
 
-### `androidAppBundle` workflow warning
+### Google Play: "signed in debug mode"
+
+The AAB was built with Unity's **debug** keystore. Google Play requires **release** signing with your upload keystore.
+
+**Fix:** push the latest code (reads GameCI keystore args), re-run **Build Android AAB**, or build locally:
+
+```powershell
+$env:TAPTHEFROG_KEYSTORE_PASS = "your-password"
+$env:TAPTHEFROG_KEY_PASS      = "your-password"
+.\scripts\publish-google-play.ps1
+```
+
+Upload the new `.aab` — do not reuse the old debug-signed file.
+
+---
 
 Use `androidExportType: androidAppBundle` in `game-ci/unity-builder@v4` (not `androidAppBundle: true`).
 

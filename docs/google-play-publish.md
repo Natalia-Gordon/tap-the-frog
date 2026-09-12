@@ -1,7 +1,8 @@
 # Google Play — Tap the Frog
 
 Package: `com.nataliagordon.tapthefrog`  
-Version: **1.0.0** (versionCode **1**)
+Version: **1.0.1+** (versionCode starts at **2**; CI bumps per run)  
+Target API: **36** (Google Play requirement as of Aug 31, 2026)
 
 **Environment setup (SDK, JDK, keystore, CI):** [android-environment.md](android-environment.md)
 
@@ -22,13 +23,20 @@ $env:TAPTHEFROG_KEYSTORE_PASS = "your-store-password"
 $env:TAPTHEFROG_KEY_PASS      = "your-key-password"   # can match store pass
 ```
 
+Optional version override:
+
+```powershell
+$env:TAPTHEFROG_VERSION_NAME = "1.0.2"
+$env:TAPTHEFROG_VERSION_CODE = "3"
+```
+
 ### Build release AAB
 
 ```powershell
 .\scripts\publish-google-play.ps1
 ```
 
-Output: `Builds/Android/TapTheFrog_1.0.0.aab`
+Output: `Builds/Android/TapTheFrog_<version>.aab`
 
 Or from Unity Editor: **Tap the Frog → Build Android AAB (Release)**
 
@@ -50,12 +58,27 @@ Or from Unity Editor: **Tap the Frog → Build Android AAB (Release)**
 | Feature graphic | 1024×500 |
 | Screenshots | Landscape phone (gameplay + hub) |
 
-### Upload build
+### Upload build (manual)
 
 1. **Release** → **Testing** → **Internal testing** (recommended first).
-2. **Create new release** → upload `TapTheFrog_1.0.0.aab`.
-3. **App signing**: enable **Google Play App Signing** (recommended). Upload key = your `tapthefrog-release.keystore`.
-4. Add testers (email list) → **Review release** → **Start rollout**.
+2. **Create new release** → upload `TapTheFrog_<version>.aab`.
+3. Fill **Release details** (פרטי גרסה):
+   - **Release name** — e.g. `TapTheFrog_1.0.1` (CI sets this automatically).
+   - **Release notes** — from `store/whatsnew/` (EN + HE).
+4. **App signing**: enable **Google Play App Signing** (recommended). Upload key = your `tapthefrog-release.keystore`.
+5. Add testers (email list) → **Review release** → **Start rollout**.
+
+**Error: "signed in debug mode"?** The AAB was not release-signed. Rebuild with:
+- **CI:** ensure `TAPTHEFROG_KEYSTORE_BASE64` + `TAPTHEFROG_KEYSTORE_PASS` secrets are set, push latest code, re-run **Build Android AAB**.
+- **Local:** set `$env:TAPTHEFROG_KEYSTORE_PASS` and run `.\scripts\publish-google-play.ps1`.
+
+**Note: "R8 metadata not included"?** Release minify (R8) is enabled in Player Settings / `AndroidBuildMenu`. Rebuild and upload a new AAB to clear the Play Console notice.
+
+**Warnings: missing mapping / native symbols?** Release builds now emit:
+- `Builds/Android/mapping.txt` — R8 deobfuscation (upload with the AAB)
+- `Builds/Android/*-IL2CPP.symbols.zip` — native/IL2CPP symbols for Android Vitals
+
+CI uploads both via `r0adkll/upload-google-play`. Manually: Play Console → **App bundle explorer** → artifact → **Downloads** → Assets → upload mapping + symbols.
 
 ### Privacy
 
@@ -64,24 +87,60 @@ Or from Unity Editor: **Tap the Frog → Build Android AAB (Release)**
 
 ---
 
-## 3. After first publish
+## 3. CI auto-upload to Google Play
 
-For each update:
+Workflow: **Build Android AAB** (`.github/workflows/android-aab.yml`)
 
-1. Bump `PlayerSettings.bundleVersion` and `Android.bundleVersionCode` in `AndroidBuildMenu.ConfigureAndroid()`.
-2. Rebuild AAB.
-3. New release in Play Console (Internal → Closed → Production).
+On push to `main`/`master` (and on manual **Run workflow**), CI:
+
+1. Builds a **release-signed** AAB.
+2. Sets **versionName** = `1.0.<run_number>` and **versionCode** = `run_number` (min 2).
+3. Uploads to **Internal testing** with release name `TapTheFrog_<version>` and notes from `store/whatsnew/`.
+
+### One-time: Google Play API access
+
+1. Play Console → **Setup** → **API access** (or Users and permissions → Invite new users / link Cloud project).
+2. Create / link a Google Cloud project.
+3. Create a **service account** → download JSON key.
+4. In Play Console, grant that service account permission: **Release to testing tracks** (or Admin).
+5. GitHub → **Settings** → **Secrets** → add:
+
+| Secret | Value |
+|--------|--------|
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Full JSON key file contents |
+
+Existing secrets still required: `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`, `TAPTHEFROG_KEYSTORE_BASE64`, `TAPTHEFROG_KEYSTORE_PASS`.
+
+### Manual run options
+
+Actions → **Build Android AAB** → **Run workflow**:
+
+- **Upload AAB to Google Play Internal testing** — on/off
+- **Play release status** — `completed` (testers get it) or `draft` (review in Console first)
+
+### Release notes
+
+Edit before a push (CI also regenerates with the version number):
+
+- `store/whatsnew/whatsnew-en-US`
+- `store/whatsnew/whatsnew-he`
 
 ---
 
-## CI (optional)
+## 4. After first publish
 
-Full environment setup, secrets, and troubleshooting: **[docs/android-environment.md](android-environment.md)**.
+For each local update (if not using CI versioning):
 
-Summary:
+1. Bump `bundleVersion` / `AndroidBundleVersionCode` in `ProjectSettings`, **or** set `TAPTHEFROG_VERSION_*` env vars.
+2. Rebuild AAB / push to `main`.
+3. Promote Internal → Closed → Production in Play Console when ready.
 
-1. Run `.\scripts\setup-github-ci-secrets.ps1` locally to see what to paste into GitHub Secrets.
-2. Required secrets: `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`, plus `TAPTHEFROG_KEYSTORE_*` for signed AAB.
-3. Workflows: **Verify Unity License** → **Build Android AAB**.
+---
+
+## CI secrets helper
+
+```powershell
+.\scripts\setup-github-ci-secrets.ps1
+```
 
 If CI fails with **HTTP 401**, fix Unity login (Google sign-in → set Unity password; use alphanumeric password only). See §6 in [android-environment.md](android-environment.md).

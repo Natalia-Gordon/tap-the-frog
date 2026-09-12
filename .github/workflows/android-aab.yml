@@ -2,23 +2,55 @@ name: Build Android AAB
 
 on:
   workflow_dispatch:
+    inputs:
+      upload_play:
+        description: Upload AAB to Google Play Internal testing
+        type: boolean
+        default: true
+      play_status:
+        description: Play release status (completed = live for testers, draft = review first)
+        type: choice
+        options:
+          - completed
+          - draft
+        default: completed
   push:
     branches: [main, master]
     paths:
       - "Assets/**"
       - "Packages/**"
       - "ProjectSettings/**"
+      - "store/**"
       - ".github/workflows/android-aab.yml"
 
 jobs:
   build:
     name: Build AAB
     runs-on: ubuntu-latest
+    outputs:
+      version_name: ${{ steps.version.outputs.name }}
+      version_code: ${{ steps.version.outputs.code }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           lfs: true
+
+      - name: Compute version
+        id: version
+        run: |
+          set -euo pipefail
+          # Play requires a unique, monotonically increasing versionCode.
+          # Use run_number, floored at ProjectSettings AndroidBundleVersionCode (currently 2).
+          MIN_CODE=2
+          CODE="${GITHUB_RUN_NUMBER}"
+          if [ "$CODE" -lt "$MIN_CODE" ]; then
+            CODE="$MIN_CODE"
+          fi
+          NAME="1.0.${CODE}"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "Release versionName=$NAME versionCode=$CODE"
 
       - name: Validate CI secrets
         env:
@@ -50,7 +82,8 @@ jobs:
             fi
           fi
           if [ -z "${TAPTHEFROG_KEYSTORE_BASE64}" ] || [ -z "${TAPTHEFROG_KEYSTORE_PASS}" ]; then
-            echo "::warning::Missing TAPTHEFROG_KEYSTORE_BASE64 or TAPTHEFROG_KEYSTORE_PASS — build may use debug signing."
+            echo "::error::Missing TAPTHEFROG_KEYSTORE_BASE64 or TAPTHEFROG_KEYSTORE_PASS — release AAB requires upload keystore signing."
+            missing=1
           fi
           if [ "$missing" -ne 0 ]; then
             echo ""
@@ -84,12 +117,14 @@ jobs:
           TAPTHEFROG_KEYSTORE_PASS: ${{ secrets.TAPTHEFROG_KEYSTORE_PASS }}
           TAPTHEFROG_KEY_PASS: ${{ secrets.TAPTHEFROG_KEY_PASS }}
           TAPTHEFROG_KEY_ALIAS: tapthefrog
+          TAPTHEFROG_VERSION_NAME: ${{ steps.version.outputs.name }}
+          TAPTHEFROG_VERSION_CODE: ${{ steps.version.outputs.code }}
         with:
           unityVersion: 6000.5.9f1
           targetPlatform: Android
           buildMethod: TapTheFrog.Editor.CommandLineBuild.BuildAndroidAabForCi
           androidExportType: androidAppBundle
-          androidTargetSdkVersion: AndroidApiLevel35
+          androidTargetSdkVersion: AndroidApiLevel36
           androidKeystoreName: tools/tapthefrog-release.keystore
           androidKeystoreBase64: ${{ secrets.TAPTHEFROG_KEYSTORE_BASE64 }}
           androidKeystorePass: ${{ secrets.TAPTHEFROG_KEYSTORE_PASS }}
@@ -98,9 +133,64 @@ jobs:
           allowDirtyBuild: true
           buildsPath: Builds/Android
 
-      - name: Upload AAB
+      - name: Upload AAB artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TapTheFrog-Android-AAB
-          path: Builds/Android/*.aab
-          if-no-files-found: warn
+          name: TapTheFrog-Android-AAB-${{ steps.version.outputs.name }}
+          path: |
+            Builds/Android/*.aab
+            Builds/Android/mapping.txt
+            Builds/Android/*.symbols.zip
+          if-no-files-found: error
+
+      - name: Prepare Play release notes
+        id: playprep
+        if: ${{ github.event_name == 'push' || inputs.upload_play }}
+        env:
+          PLAY_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          NAME="${{ steps.version.outputs.name }}"
+          mkdir -p store/whatsnew
+          cat > store/whatsnew/whatsnew-en-US <<EOF
+          Tap the Frog ${NAME}
+          - Jump lily pads, beat the timer, collect stars
+          - Automated CI build ${{ github.run_number }}
+          EOF
+          cat > store/whatsnew/whatsnew-he <<EOF
+          קפיצת הצפרדע ${NAME}
+          - קפיצה בין עלי נימפאה, תחרות נגד השעון ואיסוף כוכבים
+          - בנייה אוטומטית מ-CI ${{ github.run_number }}
+          EOF
+          if [ -n "${PLAY_JSON}" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secret is not set — AAB built but not uploaded to Play. See docs/google-play-publish.md"
+          fi
+          MAPPING=""
+          SYMBOLS=""
+          if [ -f Builds/Android/mapping.txt ]; then
+            MAPPING=Builds/Android/mapping.txt
+          fi
+          SYMBOLS=$(ls Builds/Android/*-IL2CPP.symbols.zip 2>/dev/null | head -n 1 || true)
+          echo "mapping=$MAPPING" >> "$GITHUB_OUTPUT"
+          echo "symbols=$SYMBOLS" >> "$GITHUB_OUTPUT"
+          echo "Play artifacts: mapping=${MAPPING:-none} symbols=${SYMBOLS:-none}"
+          if [ -z "$MAPPING" ] || [ -z "$SYMBOLS" ]; then
+            echo "::warning::Missing mapping.txt and/or symbols zip — Play Console may show deobfuscation warnings."
+          fi
+
+      - name: Upload to Google Play (Internal testing)
+        if: ${{ steps.playprep.outputs.ready == 'true' }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.nataliagordon.tapthefrog
+          releaseFiles: Builds/Android/*.aab
+          track: internal
+          status: ${{ github.event_name == 'workflow_dispatch' && inputs.play_status || 'completed' }}
+          releaseName: TapTheFrog_${{ steps.version.outputs.name }}
+          whatsNewDirectory: store/whatsnew
+          mappingFile: ${{ steps.playprep.outputs.mapping }}
+          debugSymbols: ${{ steps.playprep.outputs.symbols }}

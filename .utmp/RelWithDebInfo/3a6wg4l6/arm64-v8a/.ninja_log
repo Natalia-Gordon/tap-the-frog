@@ -1,0 +1,5 @@
+# ninja log v5
+3	1282	8100766184240597	FramePacing/CMakeFiles/swappywrapper.dir/UnitySwappyWrapper.cpp.o	ac57bea752e23a19
+1282	1833	8100766189527941	B:/Source/Repos/Natalia-Gordon/Games/tap-the-frog/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/3a6wg4l6/obj/arm64-v8a/libswappywrapper.so	a766e25f6ce2f050
+8	435	8109185650207071	FramePacing/CMakeFiles/swappywrapper.dir/UnitySwappyWrapper.cpp.o	ac57bea752e23a19
+435	737	8109185652829216	B:/Source/Repos/Natalia-Gordon/Games/tap-the-frog/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/3a6wg4l6/obj/arm64-v8a/libswappywrapper.so	a766e25f6ce2f050

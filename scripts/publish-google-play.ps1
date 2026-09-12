@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = "Stop"
 $projectRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 $keystore = Join-Path $projectRoot "tools\tapthefrog-release.keystore"
-$aab = Join-Path $projectRoot "Builds\Android\TapTheFrog_1.0.0.aab"
+$androidOut = Join-Path $projectRoot "Builds\Android"
 
 Write-Host "=== Tap the Frog — Google Play release build ===" -ForegroundColor Cyan
 
@@ -22,20 +22,41 @@ if (-not $SkipBuild) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-if (-not (Test-Path $aab)) {
-    Write-Error "AAB not found: $aab"
+$aab = Get-ChildItem $androidOut -Filter "TapTheFrog_*.aab" -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1
+
+if (-not $aab) {
+    Write-Error "AAB not found under: $androidOut"
 }
 
-$sizeMb = [math]::Round((Get-Item $aab).Length / 1MB, 2)
+$sizeMb = [math]::Round($aab.Length / 1MB, 2)
 Write-Host ""
 Write-Host "Ready for Google Play:" -ForegroundColor Green
-Write-Host "  $aab ($sizeMb MB)"
+Write-Host "  $($aab.FullName) ($sizeMb MB)"
+
+$mapping = Join-Path $androidOut "mapping.txt"
+$symbols = Get-ChildItem $androidOut -Filter "*.symbols.zip" -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1
+if (Test-Path $mapping) {
+    Write-Host "  R8 mapping: $mapping"
+} else {
+    Write-Warning "Missing Builds/Android/mapping.txt (Play deobfuscation warning)."
+}
+if ($symbols) {
+    Write-Host "  Native symbols: $($symbols.FullName)"
+} else {
+    Write-Warning "Missing Builds/Android/*.symbols.zip (Play native symbols warning)."
+}
+
 Write-Host ""
 Write-Host "Next steps:" -ForegroundColor Cyan
-Write-Host "  1. play.google.com/console → Create app (or open Tap the Frog)"
-Write-Host "  2. Release → Internal testing → Create release"
-Write-Host "  3. Upload the .aab above"
-Write-Host "  4. Complete store listing + content rating, then roll out"
+Write-Host "  1. play.google.com/console → Tap the Frog → Internal testing"
+Write-Host "  2. Create release → Upload the .aab above"
+Write-Host "  3. App bundle explorer → upload mapping.txt + symbols.zip if not using CI"
+Write-Host "  4. Fill release name + notes (or rely on CI auto-upload)"
+Write-Host "  5. Roll out to testers"
 Write-Host ""
 Write-Host "Environment: docs\android-environment.md"
 Write-Host "Play Store:  docs\google-play-publish.md"

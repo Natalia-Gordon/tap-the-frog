@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -8,6 +9,8 @@ namespace TapTheFrog.Editor
     public static class AndroidBuildMenu
     {
         const string OutputDir = "Builds/Android";
+        const string DefaultVersionName = "1.0.1";
+        const int DefaultVersionCode = 2;
 
         [MenuItem("Tap the Frog/Build Android APK (Debug)")]
         public static void BuildApkDebug()
@@ -29,19 +32,49 @@ namespace TapTheFrog.Editor
             PlayerSettings.companyName = "NataliaGordon";
             PlayerSettings.productName = "Tap the Frog";
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.nataliagordon.tapthefrog");
-            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
-            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel35;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel36;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
-            PlayerSettings.bundleVersion = "1.0.0";
-            PlayerSettings.Android.bundleVersionCode = 1;
+            ApplyVersion();
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.minifyRelease = true;
+            PlayerSettings.Android.minifyDebug = false;
+            // Public symbol table zip for Google Play Android Vitals (native / IL2CPP crashes).
+            EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Public;
             EditorUserBuildSettings.buildAppBundle = true;
-            Debug.Log("Android player settings configured for Tap the Frog.");
+            Debug.Log(
+                "Android player settings configured for Tap the Frog. " +
+                "versionName=" + PlayerSettings.bundleVersion +
+                " versionCode=" + PlayerSettings.Android.bundleVersionCode +
+                " minifyRelease=true createSymbols=Public");
+        }
+
+        /// <summary>
+        /// Version sources (first match wins for overrides):
+        /// 1. Env TAPTHEFROG_VERSION_NAME / TAPTHEFROG_VERSION_CODE (CI)
+        /// 2. Existing ProjectSettings values when already set
+        /// 3. Defaults for a fresh project
+        /// </summary>
+        static void ApplyVersion()
+        {
+            var name = Environment.GetEnvironmentVariable("TAPTHEFROG_VERSION_NAME");
+            if (!string.IsNullOrWhiteSpace(name))
+                PlayerSettings.bundleVersion = name.Trim();
+            else if (string.IsNullOrWhiteSpace(PlayerSettings.bundleVersion) ||
+                     PlayerSettings.bundleVersion == "0.0.1" ||
+                     PlayerSettings.bundleVersion == "0.1.0")
+                PlayerSettings.bundleVersion = DefaultVersionName;
+
+            var codeEnv = Environment.GetEnvironmentVariable("TAPTHEFROG_VERSION_CODE");
+            if (int.TryParse(codeEnv, out var code) && code > 0)
+                PlayerSettings.Android.bundleVersionCode = code;
+            else if (PlayerSettings.Android.bundleVersionCode < DefaultVersionCode)
+                PlayerSettings.Android.bundleVersionCode = DefaultVersionCode;
         }
 
         public static bool Build(bool appBundle, bool release)
@@ -49,14 +82,16 @@ namespace TapTheFrog.Editor
             ConfigureAndroid();
             AndroidSdkSetup.ApplyExternalToolPaths();
             if (release)
-                AndroidSigning.TryApplyReleaseSigning();
+                AndroidSigning.TryApplyReleaseSigning(required: true);
 
             Directory.CreateDirectory(OutputDir);
             EditorUserBuildSettings.buildAppBundle = appBundle;
             EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
 
+            var version = PlayerSettings.bundleVersion;
+            var versionCode = PlayerSettings.Android.bundleVersionCode;
             var ext = appBundle ? "aab" : "apk";
-            var path = Path.Combine(OutputDir, $"TapTheFrog_1.0.0.{ext}");
+            var path = Path.Combine(OutputDir, $"TapTheFrog_{version}.{ext}");
 
             var options = new BuildPlayerOptions
             {
@@ -70,11 +105,87 @@ namespace TapTheFrog.Editor
             if (report.summary.result == BuildResult.Succeeded)
             {
                 Debug.Log($"Android build succeeded: {path}");
+                if (release)
+                    CollectPlayConsoleArtifacts(version, versionCode);
                 return true;
             }
 
             Debug.LogError($"Android build failed: {report.summary.result}");
             return false;
+        }
+
+        /// <summary>
+        /// Copies R8 mapping.txt + native symbols zip next to the AAB for Play Console / CI upload.
+        /// </summary>
+        static void CollectPlayConsoleArtifacts(string version, int versionCode)
+        {
+            Directory.CreateDirectory(OutputDir);
+
+            var mappingSrc = FindNewestFile(
+                Path.Combine("Library", "Bee", "Android", "Prj", "IL2CPP", "Gradle"),
+                "mapping.txt");
+            if (mappingSrc != null)
+            {
+                var mappingDest = Path.Combine(OutputDir, "mapping.txt");
+                File.Copy(mappingSrc, mappingDest, true);
+                Debug.Log("Play Console R8 mapping: " + mappingDest);
+            }
+            else
+            {
+                Debug.LogWarning("R8 mapping.txt not found — Play may warn about missing deobfuscation file.");
+            }
+
+            // Unity naming: <product>-<version>-v<code>-IL2CPP.symbols.zip (or similar) under output dir.
+            var symbolCandidates = Directory.GetFiles(OutputDir, "*.symbols.zip");
+            if (symbolCandidates.Length == 0)
+                symbolCandidates = Directory.GetFiles(OutputDir, "*symbols*.zip");
+
+            if (symbolCandidates.Length > 0)
+            {
+                string newest = null;
+                var bestTime = DateTime.MinValue;
+                foreach (var candidate in symbolCandidates)
+                {
+                    var time = File.GetLastWriteTimeUtc(candidate);
+                    if (time >= bestTime)
+                    {
+                        bestTime = time;
+                        newest = candidate;
+                    }
+                }
+
+                var dest = Path.Combine(OutputDir, $"TapTheFrog_{version}-v{versionCode}-IL2CPP.symbols.zip");
+                if (newest != null &&
+                    !string.Equals(Path.GetFullPath(newest), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase))
+                    File.Copy(newest, dest, true);
+                Debug.Log("Play Console native symbols: " + dest);
+            }
+            else
+            {
+                Debug.LogWarning(
+                    "Native symbols zip not found in " + OutputDir +
+                    ". Ensure EditorUserBuildSettings.androidCreateSymbols = Public.");
+            }
+        }
+
+        static string FindNewestFile(string root, string fileName)
+        {
+            if (!Directory.Exists(root))
+                return null;
+
+            string best = null;
+            DateTime bestTime = DateTime.MinValue;
+            foreach (var path in Directory.GetFiles(root, fileName, SearchOption.AllDirectories))
+            {
+                var time = File.GetLastWriteTimeUtc(path);
+                if (time >= bestTime)
+                {
+                    bestTime = time;
+                    best = path;
+                }
+            }
+
+            return best;
         }
     }
 }

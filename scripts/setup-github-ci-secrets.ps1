@@ -51,5 +51,10 @@ if ($keystore) {
 }
 
 Write-Host ""
-Write-Host "Full guide: docs\android-environment.md" -ForegroundColor Cyan
-Write-Host "After adding secrets, run: Actions -> Verify Unity License" -ForegroundColor Cyan
+Write-Host "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" -ForegroundColor Green
+Write-Host "  Play Console → Setup → API access → create service account + JSON key."
+Write-Host "  Grant the account permission to release to testing tracks."
+Write-Host "  Paste the FULL JSON file contents into this secret (enables CI auto-upload)."
+Write-Host ""
+Write-Host "Full guide: docs\google-play-publish.md" -ForegroundColor Cyan
+Write-Host "After adding secrets, run: Actions -> Build Android AAB" -ForegroundColor Cyan

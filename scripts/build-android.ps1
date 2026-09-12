@@ -79,22 +79,58 @@ if (Test-Path $sdk) {
     Write-Warning "Android SDK not found. Run: .\scripts\install-android-sdk.ps1"
 }
 
+$cmakeDir = Join-Path $sdk "cmake\3.22.1"
+if ($sdk -and -not (Test-Path $cmakeDir)) {
+    Write-Host "CMake 3.22.1 missing — installing via sdkmanager..." -ForegroundColor Yellow
+    $sdkmanager = Join-Path $sdk "cmdline-tools\latest\bin\sdkmanager.bat"
+    if (Test-Path $sdkmanager) {
+        $yes = ("y`n" * 20)
+        $yes | & $sdkmanager --sdk_root=$sdk "cmake;3.22.1" 2>&1 | Out-Null
+    }
+    if (-not (Test-Path $cmakeDir)) {
+        Write-Error "CMake 3.22.1 required. Run: .\scripts\install-android-sdk.ps1"
+    }
+    Write-Host "CMake installed: $cmakeDir" -ForegroundColor Green
+}
+
+if ($sdk -and $jdk) {
+    . (Join-Path $PSScriptRoot "android-sdk-utils.ps1")
+    Ensure-UnityCmdlineTools -SdkRoot $sdk -JdkHome $jdk
+}
+
+# Windows MAX_PATH (260) breaks ninja when GRADLE_USER_HOME is under a long sandbox path.
+$gradleHome = "C:\.tapthefrog-gradle"
+if (-not (Test-Path $gradleHome)) {
+    New-Item -ItemType Directory -Force -Path $gradleHome | Out-Null
+}
+$env:GRADLE_USER_HOME = $gradleHome
+Write-Host "GRADLE_USER_HOME: $gradleHome"
+
 $method = if ($Aab) { "TapTheFrog.Editor.CommandLineBuild.BuildAndroidAab" } else { "TapTheFrog.Editor.CommandLineBuild.BuildAndroidApk" }
 $log = Join-Path $projectPath "Builds\android-build.log"
 New-Item -ItemType Directory -Force -Path (Join-Path $projectPath "Builds") | Out-Null
+
+$lockFile = Join-Path $projectPath "Temp\UnityLockfile"
+if (Get-Process Unity -ErrorAction SilentlyContinue) {
+    Write-Error "Unity Editor is already running. Close Unity Hub and the Tap the Frog project window, then re-run."
+}
+if (Test-Path $lockFile) {
+    Write-Error "Project is locked ($lockFile). Close any Unity instance using this project, then re-run."
+}
 
 Write-Host "Unity: $unity"
 Write-Host "Project: $projectPath"
 Write-Host "Method: $method"
 
-& $unity `
-    -quit -batchmode -nographics `
-    -projectPath $projectPath `
-    -executeMethod $method `
-    -logFile $log
-
-if ($LASTEXITCODE -ne 0) {
-    Write-Error "Build failed. See log: $log"
+$unityArgs = @(
+    "-quit", "-batchmode", "-nographics",
+    "-projectPath", $projectPath,
+    "-executeMethod", $method,
+    "-logFile", $log
+)
+$proc = Start-Process -FilePath $unity -ArgumentList $unityArgs -Wait -PassThru -NoNewWindow
+if ($proc.ExitCode -ne 0) {
+    Write-Error "Build failed (exit $($proc.ExitCode)). See log: $log"
 }
 
 Write-Host "Build finished. Check Builds/Android/ and $log"
