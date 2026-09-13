@@ -151,7 +151,7 @@ Assets/_Project/
 | Target SDK | Android 36 |
 | Min SDK | 26 |
 | Signing | Release keystore (`tools/tapthefrog-release.keystore`) |
-| Minify | R8 enabled for **Release** (`mapping.txt` for Play) |
+| Minify | R8 + `shrinkResources` for **Release** (`mapping.txt` for Play) |
 | Symbols | Public IL2CPP symbols zip for Android Vitals |
 | CI | Builds AAB and can upload to **Internal testing** (AAB + mapping + symbols) |
 

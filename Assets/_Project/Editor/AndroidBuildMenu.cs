@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
@@ -31,7 +32,7 @@ namespace TapTheFrog.Editor
         {
             PlayerSettings.companyName = "NataliaGordon";
             PlayerSettings.productName = "Tap the Frog";
-            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.nataliagordon.tapthefrog");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.nataliagordon.tapthefrog");
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel36;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
@@ -41,9 +42,15 @@ namespace TapTheFrog.Editor
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             ApplyVersion();
-            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            // R8 minify (Java/Kotlin DEX). Pair with shrinkResources in launcherTemplate.gradle.
             PlayerSettings.Android.minifyRelease = true;
             PlayerSettings.Android.minifyDebug = false;
+            // Strip unused managed / engine code (complements R8; most game code is IL2CPP native).
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.High);
+            PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
+            PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.Android, Il2CppCompilerConfiguration.Release);
+            EnableCustomAndroidBuildTemplates();
             // Public symbol table zip for Google Play Android Vitals (native / IL2CPP crashes).
             EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Public;
             EditorUserBuildSettings.buildAppBundle = true;
@@ -51,7 +58,40 @@ namespace TapTheFrog.Editor
                 "Android player settings configured for Tap the Frog. " +
                 "versionName=" + PlayerSettings.bundleVersion +
                 " versionCode=" + PlayerSettings.Android.bundleVersionCode +
-                " minifyRelease=true createSymbols=Public");
+                " minifyRelease=true shrinkResources=template managedStrip=High createSymbols=Public");
+        }
+
+        /// <summary>
+        /// Turns on custom Gradle/ProGuard templates under Assets/Plugins/Android
+        /// (needed for shrinkResources + R8 full-mode properties).
+        /// </summary>
+        static void EnableCustomAndroidBuildTemplates()
+        {
+            var playerSettings = Unsupported.GetSerializedAssetInterfaceSingleton("PlayerSettings");
+            if (playerSettings == null)
+            {
+                Debug.LogWarning("Could not load PlayerSettings asset to enable custom Android templates.");
+                return;
+            }
+
+            var so = new SerializedObject(playerSettings);
+            SetBool(so, "useCustomLauncherGradleManifest", true);
+            SetBool(so, "useCustomMainGradleTemplate", true);
+            SetBool(so, "useCustomGradlePropertiesTemplate", true);
+            SetBool(so, "useCustomProguardFile", true);
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void SetBool(SerializedObject so, string propertyName, bool value)
+        {
+            var prop = so.FindProperty(propertyName);
+            if (prop == null || prop.propertyType != SerializedPropertyType.Boolean)
+            {
+                Debug.LogWarning("Missing PlayerSettings bool: " + propertyName);
+                return;
+            }
+
+            prop.boolValue = value;
         }
 
         /// <summary>

@@ -74,6 +74,14 @@ Or from Unity Editor: **Tap the Frog → Build Android AAB (Release)**
 
 **Note: "R8 metadata not included"?** Release minify (R8) is enabled in Player Settings / `AndroidBuildMenu`. Rebuild and upload a new AAB to clear the Play Console notice.
 
+**Note: App optimization "Low" / ~17%?** Play measures R8 on **Java/Kotlin DEX**. Unity IL2CPP games keep most logic in native `.so` files, so the percentage often stays modest even when R8 is correct. This project enables Google’s recommended pair for AGP 9:
+- `minifyEnabled` (Player Settings → Minify Release)
+- `shrinkResources` (custom `Assets/Plugins/Android/launcherTemplate.gradle`)
+- R8 full mode left on (do not set `android.enableR8.fullMode=false`)
+- Upload `mapping.txt` with the AAB (CI already does)
+
+Rebuild/upload a **new** version (the Console screenshot for 1.0.1 / code 2 does not reflect later templates).
+
 **Error: Failed to read key tapthefrog from store ... keystore: null?**  
 CI could not unlock the upload keystore. Usually:
 1. `TAPTHEFROG_KEY_PASS` secret is empty or wrong — leave it unset (or set equal to store password). Workflow now falls back to `TAPTHEFROG_KEYSTORE_PASS`.
