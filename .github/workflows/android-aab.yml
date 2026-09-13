@@ -243,7 +243,8 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.nataliagordon.tapthefrog
           releaseFiles: Builds/Android/*.aab
-          track: internal
+          # Prefer tracks (track is deprecated in upload-google-play@v1).
+          tracks: internal
           status: ${{ github.event_name == 'workflow_dispatch' && inputs.play_status || 'completed' }}
           releaseName: TapTheFrog_${{ steps.version.outputs.name }}
           whatsNewDirectory: store/whatsnew

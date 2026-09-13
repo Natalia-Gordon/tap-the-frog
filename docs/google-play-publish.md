@@ -112,17 +112,35 @@ On push to `main`/`master` (and on manual **Run workflow**), CI:
 
 ### One-time: Google Play API access
 
-1. Play Console → **Setup** → **API access** (or Users and permissions → Invite new users / link Cloud project).
-2. Create / link a Google Cloud project.
-3. Create a **service account** → download JSON key.
-4. In Play Console, grant that service account permission: **Release to testing tracks** (or Admin).
-5. GitHub → **Settings** → **Secrets** → add:
+1. Play Console → **Setup** → **API access** → link a Google Cloud project.
+2. Enable **Google Play Android Developer API** in that Cloud project.
+3. Create a **service account** (no Cloud IAM roles required) → create a JSON key.
+4. Paste the **full JSON** into GitHub secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
+5. **Critical:** Play Console → **Users and permissions** → **Invite new users**  
+   Invite the service account email (ends with `@....iam.gserviceaccount.com`).  
+   Grant **App permissions** for **Tap the Frog** (`com.nataliagordon.tapthefrog`):
+   - **View app information**
+   - **Manage testing tracks and edit tester lists** (or “Release to testing tracks”)
+   - Optionally **Manage production releases** later
+6. Accept / save the invite. Permissions can take a few minutes (sometimes up to ~24h) to apply.
+7. Confirm the app already exists in Play Console and has had at least one manual AAB upload (creates the Internal track).
 
 | Secret | Value |
 |--------|--------|
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Full JSON key file contents |
 
 Existing secrets still required: `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`, `TAPTHEFROG_KEYSTORE_BASE64`, `TAPTHEFROG_KEYSTORE_PASS`.
+
+### Troubleshooting: `Error: The caller does not have permission`
+
+This is almost always Play Console access, not the AAB build.
+
+1. Open the JSON secret and note `client_email` (e.g. `google-play-console-api@….iam.gserviceaccount.com`).
+2. Play Console → **Users and permissions** — that exact email must be listed and **Active**.
+3. Click the user → **App permissions** → app **Tap the Frog** must be included (not account-only with zero apps).
+4. Confirm package name is `com.nataliagordon.tapthefrog` (typos also show as permission errors).
+5. Confirm **Google Play Android Developer API** is enabled on the linked Cloud project.
+6. Re-run **Build Android AAB** (or download the AAB artifact and upload Internal testing manually meanwhile).
 
 ### Manual run options
 
