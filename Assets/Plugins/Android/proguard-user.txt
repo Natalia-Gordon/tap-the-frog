@@ -1,7 +1,9 @@
 # Custom R8 / ProGuard rules for Tap the Frog (release minify).
 # Prefer allowobfuscation/allowshrinking — avoid broad -keep / -dontoptimize.
 # Unity engine JNI keep rules live in proguard-unity.txt (consumer rules).
+#
+# NOTE: This file is applied as a consumerProguardFile (see mainTemplate.gradle).
+# AGP 9+ rejects global options like -renamesourcefileattribute here.
 
 # Play Console / Android Vitals: keep enough info for mapping.txt retrace.
 -keepattributes SourceFile,LineNumberTable,*Annotation*
--renamesourcefileattribute SourceFile
