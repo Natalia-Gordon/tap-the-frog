@@ -142,7 +142,8 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
                         Destroy(rulesCanvas.gameObject);
                     _rulesRoot = null;
                     GameFlow.Instance.ShowCarousel();
-                });
+                },
+                continueButtonLabel: GameRulesOverlay.StartButtonLabel);
         }
 
         public void StartGame()
@@ -490,9 +491,8 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         void BuildHud(Transform parent)
         {
             var safe = UiFactory.GetSafeAreaPadding(_canvas);
-            UiFactory.ClocksChip(parent, "TimerHud", new Vector2(0, 1),
-                new Vector2(14 + safe.x, -(14 + safe.w)),
-                new Vector2(196, 80), UiFactory.ChipBrown, out _timerText, "59", 44, 48f);
+            UiFactory.HudClocksChip(parent, "TimerHud", UiFactory.ChipBrown, out _timerText, "59",
+                safe.x, safe.w);
 
             var starsRow = UiFactory.Empty(parent, "StarsHud", Vector2.zero, new Vector2(260, 48));
             UiFactory.AnchorCorner(starsRow, new Vector2(0, 1),
@@ -756,32 +756,34 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
 
         void ShowHelp()
         {
-            PauseGame(true);
-            if (_pauseRoot != null)
-                Destroy(_pauseRoot);
+            if (_finished || _busy || _rulesRoot != null)
+                return;
 
-            _pauseRoot = new GameObject("Help");
-            _pauseRoot.transform.SetParent(_canvas.transform, false);
-            var dim = UiFactory.Panel(_pauseRoot.transform, "Dim", new Color(0, 0, 0, 0.55f));
-            var modal = UiFactory.Box(dim, "Modal", Vector2.zero, new Vector2(760, 420),
-                UiFactory.Charcoal);
-            UiFactory.Text(UiFactory.Box(modal, "T", new Vector2(0, 90), new Vector2(680, 220), Color.clear),
-                "HelpText",
-                "Keep jumping until the timer hits zero!\n" +
-                "Left button / Left Shift = jump 1 step (+1 point).\n" +
-                "Right button / Right Shift = jump 2 steps (+2 points).\n" +
-                "Rush for stars — 30 / 60 / 90 / 120 / 150 points. Falling in water costs 5 seconds!",
-                28, UiFactory.Cream);
-            var ok = UiFactory.Button(modal, "OK", new Vector2(0, -150), new Vector2(200, 70),
-                UiFactory.SkyBlue, "OK", 32);
-            ok.onClick.AddListener(() =>
+            // Close pause overlay if open; reuse the same rules parchment as game start.
+            if (_pauseRoot != null)
             {
                 Destroy(_pauseRoot);
                 _pauseRoot = null;
+            }
+
+            _paused = true;
+
+            var rulesCanvas = UiFactory.CreateCanvas("RulesCanvas", 50);
+            rulesCanvas.transform.SetParent(transform, false);
+            void CloseHelp()
+            {
+                if (rulesCanvas != null)
+                    Destroy(rulesCanvas.gameObject);
+                _rulesRoot = null;
                 PauseGame(false);
-            });
-            UiKeyboard.WireSubmit(ok, activateWhenUnfocused: true);
-            UiKeyboard.FocusSelectable(ok);
+            }
+
+            _rulesRoot = GameRulesOverlay.Show(
+                rulesCanvas.transform,
+                _def,
+                onContinue: CloseHelp,
+                onBack: CloseHelp,
+                continueButtonLabel: GameRulesOverlay.ResumeButtonLabel);
         }
 
         void ShowPauseMenu(bool show)

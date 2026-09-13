@@ -42,6 +42,7 @@ namespace TapTheFrog.UI
         static Sprite _jumpDoubleButtonSprite;
         static Sprite _lilyPadSprite;
         static Sprite _jumpRulesPopupSprite;
+        static Sprite _jumpRulesCtaSprite;
         static Sprite _jumpTimerSprite;
         static Sprite _frogWithClockSprite;
         static Sprite _jumpGameBgSprite;
@@ -205,6 +206,9 @@ namespace TapTheFrog.UI
             _jumpGameBgSprite ??= LoadArtSprite("jump_game_bg", "jump_game_bg.png");
         public static Sprite JumpRulesPopupSprite =>
             _jumpRulesPopupSprite ??= LoadArtSprite("jump_rules_popup", "jump_rules_popup.png");
+        /// <summary>Green leaf CTA cropped from the rules parchment (for ColorTint / scale animation).</summary>
+        public static Sprite JumpRulesCtaSprite =>
+            _jumpRulesCtaSprite ??= LoadArtSprite("jump_rules_cta", "jump_rules_cta.png");
         public static Sprite JumpTimerSprite =>
             _jumpTimerSprite ??= LoadArtSpriteSharp("jump_timer", "jump_timer.png");
         public static Sprite FrogWithClockSprite =>
@@ -683,6 +687,23 @@ namespace TapTheFrog.UI
             return chip;
         }
 
+        /// <summary>
+        /// Shared top HUD chips (clocks + stars) — same size, top inset, and side margins on every screen.
+        /// </summary>
+        public static readonly Vector2 HudChipSize = new Vector2(200f, 78f);
+        public static readonly float HudChipSideMargin = 28f;
+        public static readonly float HudChipTopMargin = 28f;
+        public static readonly float HudCloseSize = 60f;
+        public static readonly float HudCloseGap = 10f;
+        public const int HudClocksFontSize = 34;
+        public const float HudClocksIconMax = 48f;
+        public const int HudStarsFontSize = 32;
+
+        // Back-compat aliases
+        public static readonly Vector2 HudClocksSize = HudChipSize;
+        public static readonly Vector2 HudClocksPos =
+            new Vector2(HudChipSideMargin, -HudChipTopMargin);
+
         /// <summary>Glossy chip + baked stopwatch (docs/taimer.jfif) on the left + value text on the right.</summary>
         public static RectTransform ClocksChip(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
             Vector2 size, Color faceColor, out Text valueText, string initialValue, int fontSize = 34,
@@ -693,21 +714,97 @@ namespace TapTheFrog.UI
             return chip;
         }
 
+        /// <summary>
+        /// Top-left clocks chip — matches stars chip size; left margin = right margin of the stars/close group.
+        /// </summary>
+        public static RectTransform HudClocksChip(
+            Transform parent,
+            string name,
+            Color faceColor,
+            out Text valueText,
+            string initialValue,
+            float leftSafe = 0f,
+            float topSafe = 0f)
+        {
+            var pos = new Vector2(HudChipSideMargin + leftSafe, -(HudChipTopMargin + topSafe));
+            return ClocksChip(parent, name, new Vector2(0, 1), pos, HudChipSize, faceColor,
+                out valueText, initialValue, HudClocksFontSize, HudClocksIconMax);
+        }
+
+        /// <summary>
+        /// Top-right stars chip — same size/top as clocks. Leaves room for the close badge on the outer edge.
+        /// </summary>
+        public static RectTransform HudStarsChip(
+            Transform parent,
+            string name,
+            Color faceColor,
+            out Text valueText,
+            string initialValue,
+            float rightSafe = 0f,
+            float topSafe = 0f,
+            bool withCloseBadge = true)
+        {
+            var outer = HudChipSideMargin + rightSafe;
+            var x = withCloseBadge
+                ? -(outer + HudCloseSize + HudCloseGap)
+                : -outer;
+            var y = -(HudChipTopMargin + topSafe);
+            var chip = GlossyChip(parent, name, new Vector2(1, 1), new Vector2(x, y), HudChipSize, faceColor);
+
+            var labelW = HudChipSize.x * 0.55f;
+            var icon = HudChipSize.y - 26f;
+            valueText = Text(
+                Box(chip, "Label", new Vector2(-18f, 0f), new Vector2(labelW, HudChipSize.y - 16f), Color.clear),
+                "StarsText", initialValue, HudStarsFontSize, Color.white);
+            var starIcon = Box(chip, "StarIcon", new Vector2(HudChipSize.x * 0.28f, 0f),
+                new Vector2(icon, icon), Color.clear);
+            var sImg = starIcon.GetComponent<Image>();
+            sImg.sprite = StarFilledSprite;
+            sImg.color = Color.white;
+            sImg.preserveAspect = true;
+            sImg.raycastTarget = false;
+            return chip;
+        }
+
+        /// <summary>Top-right close badge aligned with HudStarsChip side/top margins.</summary>
+        public static Button HudCloseBadge(
+            Transform parent,
+            string name,
+            Color faceColor,
+            float rightSafe = 0f,
+            float topSafe = 0f)
+        {
+            var pos = new Vector2(-(HudChipSideMargin + rightSafe), -(HudChipTopMargin + topSafe));
+            var size = new Vector2(HudCloseSize, HudCloseSize);
+            return RoundBadgeButton(parent, name, new Vector2(1, 1), pos, size, faceColor, "X", 28);
+        }
+
         static void PlaceClockChipContents(RectTransform chip, Vector2 size, string initialValue, int fontSize,
             float iconMaxHeight, out Text valueText)
         {
             var sprite = JumpTimerSprite ?? ClockIconSprite;
-            var aspect = sprite != null && sprite.rect.height > 0f ? sprite.rect.width / sprite.rect.height : 0.92f;
-            // Match clock height to the digit size so they read as one HUD unit.
-            var iconH = Mathf.Min(size.y - 8f, Mathf.Max(iconMaxHeight, fontSize * 1.08f));
-            var iconW = iconH * aspect;
-            var iconX = -size.x * 0.5f + iconW * 0.5f + 10f;
 
-            var clockIcon = Box(chip, "Icon", new Vector2(iconX, 1f), new Vector2(iconW, iconH), Color.clear);
+            // Digits first — icon height matches their rendered height (preferredHeight).
+            var provisionalIcon = Mathf.Min(size.y - 6f, Mathf.Max(iconMaxHeight, fontSize * 1.35f));
+            var gap = Mathf.Max(6f, fontSize * 0.18f);
+            var labelW = Mathf.Max(48f, size.x - provisionalIcon - gap - 16f);
+            var labelBox = Box(chip, "Label", new Vector2(size.x * 0.18f, 2f), new Vector2(labelW, size.y - 4f),
+                Color.clear);
+            valueText = GameText(labelBox, "Value", initialValue, fontSize, Color.white, TextAnchor.MiddleLeft,
+                strokePx: 0, hardShadow: false);
+
+            var digitH = Mathf.Max(fontSize * 1.05f, valueText.preferredHeight);
+            var iconH = Mathf.Min(size.y - 6f, Mathf.Max(digitH, iconMaxHeight));
+            var iconW = iconH;
+            var iconX = -size.x * 0.5f + iconW * 0.5f + 8f;
+
+            var clockIcon = Box(chip, "Icon", new Vector2(iconX, 0f), new Vector2(iconW, iconH), Color.clear);
             var cImg = clockIcon.GetComponent<Image>();
             cImg.sprite = sprite;
             cImg.color = Color.white;
-            cImg.preserveAspect = true;
+            // Fill the square slot — cropped timer art is nearly square; avoid tiny letterboxed face.
+            cImg.preserveAspect = false;
+            cImg.type = Image.Type.Simple;
             cImg.raycastTarget = false;
             if (cImg.sprite != null && cImg.sprite.texture != null)
             {
@@ -715,14 +812,12 @@ namespace TapTheFrog.UI
                 cImg.sprite.texture.anisoLevel = 4;
             }
 
-            // Tight gap; lift numbers slightly for optical vertical center.
-            var gap = Mathf.Max(6f, fontSize * 0.22f);
-            var labelW = Mathf.Max(48f, size.x - iconW - gap - 14f);
+            // Place digits tightly to the right of the icon, vertically centered with it.
             var iconRight = iconX + iconW * 0.5f;
+            labelW = Mathf.Max(48f, size.x - iconW - gap - 14f);
             var labelX = iconRight + gap + labelW * 0.5f;
-            var labelBox = Box(chip, "Label", new Vector2(labelX, 4f), new Vector2(labelW, size.y - 2f), Color.clear);
-            valueText = GameText(labelBox, "Value", initialValue, fontSize, Color.white, TextAnchor.MiddleLeft,
-                strokePx: 0, hardShadow: false);
+            labelBox.anchoredPosition = new Vector2(labelX, 0f);
+            labelBox.sizeDelta = new Vector2(labelW, size.y - 4f);
         }
 
         static readonly Vector2[] CartoonCardinalStroke =
@@ -830,6 +925,47 @@ namespace TapTheFrog.UI
             bool hardShadow = true) =>
             GameText(parent, name, content, fontSize, palette.Top, align,
                 Mathf.Max(0, Mathf.RoundToInt(outlinePx)), null, hardShadow);
+
+        public static void OffsetTextStack(Text fill, Vector2 anchoredPos)
+        {
+            if (fill == null || fill.transform.parent == null)
+                return;
+
+            var parent = fill.transform.parent;
+            var baseName = fill.gameObject.name;
+            for (var i = 0; i < parent.childCount; i++)
+            {
+                var child = parent.GetChild(i);
+                var childName = child.name;
+                if (childName != baseName && childName != baseName + "_Sh"
+                    && !childName.StartsWith(baseName + "_O"))
+                    continue;
+
+                var rt = child as RectTransform;
+                if (rt == null)
+                    continue;
+
+                if (childName == baseName)
+                    rt.anchoredPosition = anchoredPos;
+                else if (childName == baseName + "_Sh")
+                {
+                    GameStyleMetrics(fill.fontSize, out _, out var shadow);
+                    rt.anchoredPosition = anchoredPos + shadow;
+                }
+                else
+                {
+                    var suffix = childName.Substring((baseName + "_O").Length);
+                    var parts = suffix.Split('_');
+                    if (parts.Length >= 2
+                        && int.TryParse(parts[0], out var ring)
+                        && int.TryParse(parts[1], out var idx)
+                        && idx >= 0 && idx < CartoonCardinalStroke.Length)
+                        rt.anchoredPosition = anchoredPos + CartoonCardinalStroke[idx] * ring;
+                }
+            }
+
+            fill.transform.SetAsLastSibling();
+        }
 
         public static void SetText(Text text, string content)
         {

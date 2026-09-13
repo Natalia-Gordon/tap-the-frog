@@ -95,29 +95,17 @@ namespace TapTheFrog.UI
 
         void BuildHud(Transform parent)
         {
-            UiFactory.ClocksChip(parent, "Clocks", new Vector2(0, 1), new Vector2(32, -24),
-                new Vector2(210, 80), UiFactory.CarouselBrown, out _clocksHud,
-                "× " + GameServices.Instance.Clocks.Clocks, 34, 48f);
+            UiFactory.HudClocksChip(parent, "Clocks", UiFactory.CarouselBrown, out _clocksHud,
+                "× " + GameServices.Instance.Clocks.Clocks);
 
             var titleRoot = UiFactory.Box(parent, "Title", new Vector2(0, 390), new Vector2(820, 72), Color.clear);
             titleRoot.gameObject.SetActive(false);
             _titleText = null;
 
-            var stars = UiFactory.GlossyChip(parent, "Stars", new Vector2(1, 1), new Vector2(-96, -24),
-                new Vector2(170, 72), UiFactory.CarouselBrown);
-            _starsHud = UiFactory.Text(
-                UiFactory.Box(stars, "Label", new Vector2(-16, 0), new Vector2(100, 50), Color.clear),
-                "StarsText",
-                GameServices.Instance.Progress.TotalStars + "/" + GameServices.Instance.Progress.MaxStars,
-                32, Color.white);
-            var starIcon = UiFactory.Box(stars, "StarIcon", new Vector2(52, 0), new Vector2(44, 44), Color.clear);
-            var sImg = starIcon.GetComponent<Image>();
-            sImg.sprite = UiFactory.StarFilledSprite;
-            sImg.color = Color.white;
-            sImg.preserveAspect = true;
+            UiFactory.HudStarsChip(parent, "Stars", UiFactory.CarouselBrown, out _starsHud,
+                GameServices.Instance.Progress.TotalStars + "/" + GameServices.Instance.Progress.MaxStars);
 
-            var close = UiFactory.RoundBadgeButton(parent, "Close", new Vector2(1, 1), new Vector2(-24, -20),
-                new Vector2(60, 60), UiFactory.CarouselCloseBlue, "X", 28);
+            var close = UiFactory.HudCloseBadge(parent, "Close", UiFactory.CarouselCloseBlue);
             close.onClick.AddListener(() => GameFlow.Instance.ShowHub());
             UiKeyboard.WireSubmit(close);
         }

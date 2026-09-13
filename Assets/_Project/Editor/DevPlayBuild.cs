@@ -35,7 +35,7 @@ namespace TapTheFrog.Editor
             Directory.CreateDirectory(dstDir);
             foreach (var name in new[]
                      {
-                         "jump_rules_popup.png", "jump_timer.png", "frog_with_clock.png",
+                         "jump_rules_popup.png", "jump_rules_cta.png", "jump_timer.png", "frog_with_clock.png",
                          "frog_surprised.png", "frog_happy.png"
                      })
             {

@@ -23,6 +23,12 @@ on:
       - "store/**"
       - ".github/workflows/android-aab.yml"
 
+# One Unity Personal seat at a time — overlapping runs leave seats held and
+# later jobs fail activation / "Failed to return the Personal license seat".
+concurrency:
+  group: unity-android-aab
+  cancel-in-progress: false
+
 jobs:
   build:
     name: Build AAB
@@ -80,6 +86,16 @@ jobs:
               echo "::error::UNITY_LICENSE must be the full contents of Unity_lic.ulf (XML starting with <?xml), not UnityEntitlementLicense.xml."
               missing=1
             fi
+            LICENSE_LEN=$(printf '%s' "$UNITY_LICENSE" | wc -c | tr -d ' ')
+            if [ "$LICENSE_LEN" -lt 500 ]; then
+              echo "::error::UNITY_LICENSE looks truncated ($LICENSE_LEN chars). Re-paste full C:\\ProgramData\\Unity\\Unity_lic.ulf"
+              missing=1
+            else
+              echo "UNITY_LICENSE length OK ($LICENSE_LEN chars)."
+            fi
+          fi
+          if [ -n "${UNITY_SERIAL:-}" ] && [ -n "${UNITY_LICENSE:-}" ]; then
+            echo "::warning::Both UNITY_SERIAL and UNITY_LICENSE are set. Prefer Personal (LICENSE only) or Pro (SERIAL only) — not both."
           fi
           if [ -z "${TAPTHEFROG_KEYSTORE_BASE64}" ] || [ -z "${TAPTHEFROG_KEYSTORE_PASS}" ]; then
             echo "::error::Missing TAPTHEFROG_KEYSTORE_BASE64 or TAPTHEFROG_KEYSTORE_PASS — release AAB requires upload keystore signing."
@@ -87,7 +103,7 @@ jobs:
           fi
           if [ "$missing" -ne 0 ]; then
             echo ""
-            echo "See docs/google-play-publish.md"
+            echo "See docs/android-environment.md (Unity license / seats)"
             exit 1
           fi
           echo "Required Unity secrets are configured."
@@ -143,9 +159,9 @@ jobs:
       - name: Build Android AAB
         uses: game-ci/unity-builder@v6
         env:
-          # Personal license: UNITY_LICENSE (+ email/password). Pro: UNITY_SERIAL instead of UNITY_LICENSE.
+          # Personal: UNITY_LICENSE + email/password (do not also set UNITY_SERIAL).
+          # Pro/Plus: UNITY_SERIAL + email/password (omit UNITY_LICENSE).
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           TAPTHEFROG_KEYSTORE_PASS: ${{ secrets.TAPTHEFROG_KEYSTORE_PASS }}

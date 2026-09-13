@@ -68,9 +68,8 @@ namespace TapTheFrog.UI
 
         void BuildTopBar(Transform parent)
         {
-            // Clocks chip — top left (baked stopwatch from docs/taimer.jfif)
-            UiFactory.ClocksChip(parent, "Clocks", new Vector2(0, 1), new Vector2(36, -28),
-                new Vector2(220, 84), UiFactory.ChipBrown, out _clocksText, "× 15", 36, 50f);
+            // Clocks chip — top left (same size/margins as stars chip)
+            UiFactory.HudClocksChip(parent, "Clocks", UiFactory.ChipBrown, out _clocksText, "× 15");
 
             // Title — big animated cartoon header for kids
             var titleRoot = UiFactory.Box(parent, "Title", new Vector2(0, 400), new Vector2(980, 200), Color.clear);
@@ -94,21 +93,9 @@ namespace TapTheFrog.UI
             frogBob.wobbleDegrees = 3.2f;
             frogBob.pulseSpeed = 3.4f;
 
-            // Stars chip — top right
-            var stars = UiFactory.GlossyChip(parent, "Stars", new Vector2(1, 1), new Vector2(-110, -28),
-                new Vector2(190, 78));
-            _starsText = UiFactory.Text(
-                UiFactory.Box(stars, "Label", new Vector2(-18, 0), new Vector2(110, 54), Color.clear),
-                "StarsText", "0/70", 34, Color.white);
-            var starIcon = UiFactory.Box(stars, "StarIcon", new Vector2(58, 0), new Vector2(48, 48), Color.clear);
-            var sImg = starIcon.GetComponent<Image>();
-            sImg.sprite = UiFactory.StarFilledSprite;
-            sImg.color = Color.white;
-            sImg.preserveAspect = true;
-
-            // Blue close X overlapping stars chip
-            var close = UiFactory.RoundBadgeButton(parent, "Close", new Vector2(1, 1), new Vector2(-28, -22),
-                new Vector2(64, 64), UiFactory.CloseBlue, "X", 30);
+            // Stars chip + close — mirrored margins vs clocks
+            UiFactory.HudStarsChip(parent, "Stars", UiFactory.ChipBrown, out _starsText, "0/70");
+            var close = UiFactory.HudCloseBadge(parent, "Close", UiFactory.CloseBlue);
             close.onClick.AddListener(() => Application.Quit());
             UiKeyboard.WireSubmit(close);
         }

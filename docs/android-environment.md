@@ -192,6 +192,23 @@ Usually caused by failed login (no access token), or wrong license file.
 
 - `UNITY_LICENSE` must be **`Unity_lic.ulf`**, not `UnityEntitlementLicense.xml`.
 - Re-activate in Hub: **Licenses → Add → Get a free personal license**, then re-copy `.ulf`.
+- For **Personal**, do **not** also set `UNITY_SERIAL` (Pro/Plus only).
+
+### `Failed to return the Personal license seat` / `Ulf license file not found (1404)`
+
+This is almost always a **cleanup warning after activation already failed**. Search the log **above** for login / activation / “no available seats”.
+
+1. Open [id.unity.com](https://id.unity.com) → release held seats (or sign out / deactivate other machines).
+2. Locally: Hub → **Licenses → Add → Get a free personal license** (even if one is listed).
+3. Refresh the GitHub secret:
+   ```powershell
+   .\scripts\setup-github-ci-secrets.ps1
+   ```
+   Paste clipboard into `UNITY_LICENSE` (must start with `<?xml`).
+4. Confirm `UNITY_EMAIL` / `UNITY_PASSWORD` work at id.unity.com (letters+numbers password if GameCI rejects special chars).
+5. Re-run **Build Android AAB** (only one run at a time — workflow concurrency is enabled).
+
+The docker line `Unable to find image 'unityci/editor:...' locally` is normal before pull; ignore it if the image then downloads successfully.
 
 ### Manual license fallback (Personal)
 

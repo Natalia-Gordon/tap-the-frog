@@ -15,11 +15,20 @@ $ulfCandidates = @(
 )
 $ulf = $ulfCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($ulf) {
-    $bytes = [IO.File]::ReadAllBytes($ulf)
-    $text = [Text.Encoding]::UTF8.GetString($bytes)
+    $text = [IO.File]::ReadAllText($ulf)
     Write-Host "UNITY_LICENSE" -ForegroundColor Green
     Write-Host "  Source file: $ulf"
-    Write-Host "  Length: $($text.Length) chars — copy ENTIRE file contents into the secret."
+    Write-Host "  Length: $($text.Length) chars — paste ENTIRE file into the GitHub secret."
+    if ($text -notmatch '^\s*<\?xml') {
+        Write-Host "  WARNING: file does not start with <?xml — wrong file?" -ForegroundColor Yellow
+    }
+    Set-Clipboard -Value $text
+    Write-Host "  Copied UNITY_LICENSE (full .ulf) to clipboard." -ForegroundColor DarkGray
+    Write-Host "  If CI says 'Failed to return Personal license seat':" -ForegroundColor DarkGray
+    Write-Host "    1) https://id.unity.com → release held seats / sign out other machines" -ForegroundColor DarkGray
+    Write-Host "    2) Hub → Licenses → Add → Get a free personal license (refresh .ulf)" -ForegroundColor DarkGray
+    Write-Host "    3) Re-run this script and update the UNITY_LICENSE secret" -ForegroundColor DarkGray
+    Write-Host "  Do NOT set UNITY_SERIAL when using Personal UNITY_LICENSE." -ForegroundColor DarkGray
     Write-Host ""
 } else {
     Write-Host "UNITY_LICENSE" -ForegroundColor Yellow

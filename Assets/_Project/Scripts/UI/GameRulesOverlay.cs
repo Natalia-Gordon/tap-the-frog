@@ -3,69 +3,91 @@ using System.Collections.Generic;
 using TapTheFrog.Core;
 using TapTheFrog.Data;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace TapTheFrog.UI
 {
     /// <summary>
     /// Rules popup overlaid on the Jump the Frog game screen.
-    /// Frame art: docs/jump-the-frog-popup.jfif → jump_rules_popup.png
+    /// Frame art: jump_rules_popup.png + CTA crop jump_rules_cta.png
     /// </summary>
     public static class GameRulesOverlay
     {
-        const float ArtAspect = 1010f / 574f;
-        const float PopupWidth = 920f;
+        const float ArtAspect = 941f / 556f;
+        const float PopupWidth = 1360f;
         static float PopupHeight => PopupWidth / ArtAspect;
 
         const float TitleCenterXNorm = 0f;
-        const float TitleCenterYNorm = 0.392f;
-        const float TitleWidthNorm = 0.6485f;
-        const float TitleHeightNorm = 0.1307f;
-        const float TitleFontSize = 34f;
-        const float TitleVerticalNudge = 9f;
+        // Measured wood-plank center on jump_rules_popup.png (941×556).
+        const float TitleCenterYNorm = 0.409f;
+        const float TitleWidthNorm = 0.68f;
+        // Match plank height so MiddleCenter lands inside the wood, not a tall empty root.
+        const float TitleHeightNorm = 0.118f;
+        const float TitleFontSize = 48f;
+        const float TitleVerticalNudge = 0f;
+        const float TitleOutlinePx = 1f;
+        // Hebrew bold metrics sit slightly low — nudge up for optical center.
+        const float TitleOpticalY = 6f;
 
         const float ContentTopYNorm = 0.248f;
-        const float ContentBottomYNorm = -0.162f;
-        const float GapHeight = 12f;
-        const float LineWidthNorm = 0.74f;
-        const float LineFontSize = 26f;
-        const float IntroFontSize = 24f;
+        // Leave room above the green CTA; slightly taller content band for the extra tip line.
+        const float ContentBottomYNorm = -0.198f;
+        const float GapHeight = 10f;
+        const float LineWidthNorm = 0.80f;
+        const float LineFontSize = 36f;
+        const float IntroFontSize = 34f;
         const float BodyOutlinePx = 1f;
-        const float TitleOutlinePx = 0f;
+        // Jump control thumbnails in the rules list — identical box for one + double.
+        const float JumpIconHeight = 48f;
+        const float JumpIconAspect = 400f / 225f;
+        const float ButtonFontSize = 40f;
+        const float ButtonOutlinePx = 1f;
+        // Optical center inside the glossy CTA capsule (Hebrew metrics sit slightly low).
+        const float ButtonLabelYOffset = 5f;
 
-        const float BtnCenterXNorm = 0.0005f;
-        const float BtnCenterYNorm = -0.3998f;
-        const float BtnWidthNorm = 0.3129f;
-        const float BtnHeightNorm = 0.1185f;
+        // Procedural glossy leaf CTA (tools/_make_rules_cta.py).
+        const float BtnCenterXNorm = 0f;
+        const float BtnCenterYNorm = -0.408f;
+        const float BtnWidthNorm = 0.28f;
+        const float BtnHeightNorm = 0.155f;
 
-        // docs/frog_with_clock.jfif — exact source pixels (keep aspect).
-        const float FrogClockNativeW = 1062f;
-        const float FrogClockNativeH = 992f;
-        static float FrogClockAspect => FrogClockNativeW / FrogClockNativeH;
-        // Small mascot sitting on the bottom-right frame lily pad.
-        const float FrogClockHeight = 58f;
-        static float FrogClockWidth => FrogClockHeight * FrogClockAspect;
-        const float FrogClockXNorm = 0.402f;
-        const float FrogClockYNorm = -0.348f;
+        public const string StartButtonLabel = "התחל";
+        public const string ResumeButtonLabel = "חזור למשחק";
+
+        static readonly CartoonTextPalette TitlePalette = new CartoonTextPalette(
+            new Color(1f, 0.88f, 0.32f),
+            new Color(0.95f, 0.62f, 0.12f));
 
         struct RuleLine
         {
             public string Text;
             public string LtrPart;
             public string HebrewSuffix;
+            public Sprite Icon;
             public CartoonTextPalette Palette;
             public float FontSize;
             public bool IsGap;
             public bool HardShadow;
 
-            public bool IsSplit => LtrPart != null;
+            public bool IsIcon => Icon != null;
+            public bool IsSplit => LtrPart != null && Icon == null;
             public bool IsTriple => HebrewSuffix != null;
         }
 
-        public static GameObject Show(Transform canvasRoot, MiniGameDef def, Action onContinue, Action onBack = null)
+        public static GameObject Show(
+            Transform canvasRoot,
+            MiniGameDef def,
+            Action onContinue,
+            Action onBack = null,
+            string continueButtonLabel = null)
         {
             if (canvasRoot == null)
                 return null;
+
+            var buttonLabel = string.IsNullOrEmpty(continueButtonLabel)
+                ? StartButtonLabel
+                : continueButtonLabel;
 
             var root = new GameObject("GameRules");
             root.transform.SetParent(canvasRoot, false);
@@ -73,7 +95,7 @@ namespace TapTheFrog.UI
             var rootRt = root.AddComponent<RectTransform>();
             UiFactory.Stretch(rootRt);
 
-            UiFactory.Panel(root.transform, "Dim", new Color(0.04f, 0.08f, 0.03f, 0.55f));
+            UiFactory.Panel(root.transform, "Dim", new Color(0.04f, 0.08f, 0.03f, 0.58f));
 
             var modalW = PopupWidth;
             var modalH = PopupHeight;
@@ -94,19 +116,17 @@ namespace TapTheFrog.UI
                     new Color(0.97f, 0.91f, 0.75f), true);
             }
 
-            // Decorative mascot under the rule text / beside the start band (drawn before text).
-            PlaceFrogWithClock(modal, modalW, modalH);
-
             var titleSize = new Vector2(modalW * TitleWidthNorm, modalH * TitleHeightNorm);
             var titlePos = new Vector2(modalW * TitleCenterXNorm, modalH * TitleCenterYNorm + TitleVerticalNudge);
             var titleRoot = UiFactory.Empty(modal, "TitleRoot", titlePos, titleSize);
             var title = UiFactory.CartoonText(titleRoot, "Title", VisualRtl("כללי המשחק"), (int)TitleFontSize,
-                UiFactory.CartoonGold, TextAnchor.MiddleCenter, TitleOutlinePx, hardShadow: false);
-            title.rectTransform.anchoredPosition = new Vector2(0f, 6f);
+                TitlePalette, TextAnchor.MiddleCenter, TitleOutlinePx, hardShadow: false);
+            UiFactory.OffsetTextStack(title, new Vector2(0f, TitleOpticalY));
+            title.transform.SetAsLastSibling();
 
             BuildRuleLines(modal, modalW, modalH);
 
-            var startBtn = BuildStartButton(modal, modalW, modalH, () =>
+            var startBtn = BuildContinueButton(modal, modalW, modalH, buttonLabel, () =>
             {
                 if (root != null)
                     UnityEngine.Object.Destroy(root);
@@ -116,8 +136,8 @@ namespace TapTheFrog.UI
             if (onBack != null)
             {
                 var close = UiFactory.RoundBadgeButton(modal, "Close", new Vector2(0.5f, 0.5f),
-                    new Vector2(modalW * 0.5f - 12f, modalH * 0.5f - 8f),
-                    new Vector2(64, 64), UiFactory.CarouselCloseBlue, "X", 30);
+                    new Vector2(modalW * 0.5f - 18f, modalH * 0.5f - 12f),
+                    new Vector2(78, 78), UiFactory.CarouselCloseBlue, "X", 36);
                 close.onClick.AddListener(() =>
                 {
                     GameServices.Instance.Audio.PlayClick();
@@ -131,22 +151,6 @@ namespace TapTheFrog.UI
             var gate = root.AddComponent<GameRulesGate>();
             gate.Arm(startBtn);
             return root;
-        }
-
-        static void PlaceFrogWithClock(Transform modal, float modalW, float modalH)
-        {
-            var sprite = UiFactory.FrogWithClockSprite;
-            if (sprite == null)
-                return;
-
-            var size = new Vector2(FrogClockWidth, FrogClockHeight);
-            var pos = new Vector2(modalW * FrogClockXNorm, modalH * FrogClockYNorm);
-
-            var img = UiFactory.SpriteGraphic(modal, "FrogWithClock", pos, size, sprite, false);
-            img.preserveAspect = true;
-            img.raycastTarget = false;
-            // Above the frame art (on the right lily pad), below title/rules/button.
-            img.transform.SetSiblingIndex(1);
         }
 
         static void BuildRuleLines(Transform modal, float modalW, float modalH)
@@ -185,6 +189,8 @@ namespace TapTheFrog.UI
                     new Vector2(lineW, rowHeight));
                 if (entry.IsTriple)
                     BuildTripleRuleLine(row, entry);
+                else if (entry.IsIcon)
+                    BuildIconRuleLine(row, entry);
                 else if (entry.IsSplit)
                     BuildSplitRuleLine(row, entry);
                 else
@@ -194,9 +200,49 @@ namespace TapTheFrog.UI
             }
         }
 
+        static void BuildIconRuleLine(RectTransform row, RuleLine entry)
+        {
+            var h = row.sizeDelta.y;
+            var gap = Mathf.Max(10f, entry.FontSize * 0.38f);
+            // Shared size for both jump thumbnails (never stretch one differently).
+            var iconH = Mathf.Min(JumpIconHeight, Mathf.Max(28f, h * 0.92f));
+            var iconSize = new Vector2(iconH * JumpIconAspect, iconH);
+
+            var iconBox = UiFactory.Empty(row, "Icon", Vector2.zero, iconSize);
+            var img = iconBox.gameObject.AddComponent<Image>();
+            img.sprite = entry.Icon;
+            img.preserveAspect = true;
+            img.type = Image.Type.Simple;
+            img.raycastTarget = false;
+            img.color = Color.white;
+
+            var eqBox = UiFactory.Empty(row, "Eq", Vector2.zero, new Vector2(40f, h));
+            var eq = UiFactory.CartoonText(eqBox, "Text", "=", (int)entry.FontSize, entry.Palette,
+                TextAnchor.MiddleCenter, BodyOutlinePx, hardShadow: false);
+
+            var heBox = UiFactory.Empty(row, "Hebrew", Vector2.zero, new Vector2(40f, h));
+            var he = UiFactory.CartoonText(heBox, "Text", VisualRtl(entry.Text), (int)entry.FontSize,
+                entry.Palette, TextAnchor.MiddleCenter, BodyOutlinePx, hardShadow: false);
+
+            var eqW = Mathf.Max(8f, eq.preferredWidth + 6f);
+            var heW = Mathf.Max(8f, he.preferredWidth + 6f);
+            var total = iconSize.x + gap + eqW + gap + heW;
+
+            var x = -total * 0.5f;
+            iconBox.sizeDelta = iconSize;
+            iconBox.anchoredPosition = new Vector2(x + iconSize.x * 0.5f, 0f);
+            x += iconSize.x + gap;
+
+            eqBox.sizeDelta = new Vector2(eqW, h);
+            eqBox.anchoredPosition = new Vector2(x + eqW * 0.5f, 0f);
+            x += eqW + gap;
+
+            heBox.sizeDelta = new Vector2(heW, h);
+            heBox.anchoredPosition = new Vector2(x + heW * 0.5f, 0f);
+        }
+
         static void BuildSplitRuleLine(RectTransform row, RuleLine entry)
         {
-            // Visual order (left → right) matches the previous split: LTR, then Hebrew.
             BuildPackedCenteredLine(row, entry.Palette, entry.FontSize,
                 (entry.LtrPart, false),
                 (entry.Text, true));
@@ -204,7 +250,6 @@ namespace TapTheFrog.UI
 
         static void BuildTripleRuleLine(RectTransform row, RuleLine entry)
         {
-            // Visual order: Hebrew suffix, LTR value, Hebrew label (e.g. שניות  -5  :נפילה למיים).
             BuildPackedCenteredLine(row, entry.Palette, entry.FontSize,
                 (entry.HebrewSuffix, true),
                 (entry.LtrPart, false),
@@ -249,27 +294,25 @@ namespace TapTheFrog.UI
         static IEnumerable<RuleLine> BuildRuleLineEntries()
         {
             yield return Line(VisualRtl("עזרו לצפרדע לקפוץ על עלי הנופר!"), UiFactory.CartoonGreen, IntroFontSize);
+            yield return Line(VisualRtl("יש לכם 55 שניות — מהרו לקפוץ ואספו כמה שיותר כוכבים!"),
+                UiFactory.CartoonGold, IntroFontSize);
+            yield return SplitLine("כוכבים:", "150 / 120 / 90 / 60 / 30", UiFactory.CartoonGold, LineFontSize);
             yield return Gap();
             yield return Line(VisualRtl("קפיצה אחת = נקודה אחת"), UiFactory.CartoonGreen, LineFontSize);
             yield return Line(VisualRtl("קפיצה כפולה = שתי נקודות"), UiFactory.CartoonGreen, LineFontSize);
-            yield return SplitLine("כוכבים:", "150 / 120 / 90 / 60 / 30", UiFactory.CartoonGold, LineFontSize);
-            yield return PenaltyLine("נפילה למיים:", "-5", "שניות", UiFactory.CartoonPink, LineFontSize);
+            yield return Line(VisualRtl("נפילה למיים מורידה 5 שניות"), UiFactory.CartoonPink, LineFontSize);
             yield return Gap();
 
-            if (Application.isMobilePlatform)
-            {
-                yield return Line(VisualRtl("כפתור שמאלי = קפיצה אחת"), UiFactory.CartoonGold, LineFontSize);
-                yield return Line(VisualRtl("כפתור ימני = קפיצה כפולה"), UiFactory.CartoonGold, LineFontSize);
-            }
-            else
-            {
-                yield return SplitLine("קפיצה אחת", "Left Shift =", UiFactory.CartoonGold, LineFontSize);
-                yield return SplitLine("קפיצה כפולה", "Right Shift =", UiFactory.CartoonGold, LineFontSize);
-            }
+            // Same jump-button thumbnails on desktop and mobile (replaces Shift / side-button text).
+            yield return IconLine("קפיצה אחת", UiFactory.JumpOneButtonSprite, UiFactory.CartoonGold, LineFontSize);
+            yield return IconLine("קפיצה כפולה", UiFactory.JumpDoubleButtonSprite, UiFactory.CartoonGold, LineFontSize);
         }
 
         static RuleLine Line(string text, CartoonTextPalette palette, float fontSize, bool hardShadow = false) =>
             new RuleLine { Text = text, Palette = palette, FontSize = fontSize, HardShadow = hardShadow };
+
+        static RuleLine IconLine(string hebrew, Sprite icon, CartoonTextPalette palette, float fontSize) =>
+            new RuleLine { Text = hebrew, Icon = icon, Palette = palette, FontSize = fontSize, HardShadow = false };
 
         static RuleLine SplitLine(string hebrew, string ltrPart, CartoonTextPalette palette, float fontSize) =>
             new RuleLine { Text = hebrew, LtrPart = ltrPart, Palette = palette, FontSize = fontSize, HardShadow = false };
@@ -298,23 +341,58 @@ namespace TapTheFrog.UI
             return new string(chars);
         }
 
-        static Button BuildStartButton(Transform modal, float modalW, float modalH, Action onContinue)
+        static Button BuildContinueButton(
+            Transform modal, float modalW, float modalH, string labelHebrew, Action onContinue)
         {
             var size = new Vector2(modalW * BtnWidthNorm, modalH * BtnHeightNorm);
             var pos = new Vector2(modalW * BtnCenterXNorm, modalH * BtnCenterYNorm);
 
             var hit = UiFactory.Empty(modal, "StartHit", pos, size);
-            var hitImg = hit.gameObject.AddComponent<Image>();
-            hitImg.color = new Color(1f, 1f, 1f, 0.01f);
-            hitImg.raycastTarget = true;
+
+            // Animate the real leaf CTA art (not a rounded green rectangle overlay).
+            var art = UiFactory.Empty(hit, "CtaArt", Vector2.zero, size);
+            var artImg = art.gameObject.AddComponent<Image>();
+            var ctaSprite = UiFactory.JumpRulesCtaSprite;
+            if (ctaSprite != null)
+            {
+                artImg.sprite = ctaSprite;
+                // Keep leaf-capsule proportions (do not stretch into a noisy rectangle).
+                artImg.preserveAspect = true;
+                artImg.type = Image.Type.Simple;
+            }
+            else
+            {
+                artImg.sprite = UiFactory.RoundedSprite;
+                artImg.type = Image.Type.Sliced;
+                artImg.color = new Color(0.45f, 0.82f, 0.28f, 1f);
+            }
+
+            artImg.raycastTarget = true;
+            artImg.color = Color.white;
 
             var btn = hit.gameObject.AddComponent<Button>();
-            btn.targetGraphic = hitImg;
-            btn.transition = Selectable.Transition.None;
+            btn.targetGraphic = artImg;
+            // Unity built-in ColorTint: multiply on the CTA sprite (darker press, lively hover).
+            btn.transition = Selectable.Transition.ColorTint;
+            var colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(0.88f, 1f, 0.82f, 1f);
+            colors.pressedColor = new Color(0.70f, 0.95f, 0.55f, 1f);
+            colors.selectedColor = colors.highlightedColor;
+            colors.disabledColor = new Color(0.75f, 0.75f, 0.75f, 0.6f);
+            colors.colorMultiplier = 1f;
+            colors.fadeDuration = 0.07f;
+            btn.colors = colors;
             btn.interactable = false;
 
-            UiFactory.CartoonText(hit, "Label", VisualRtl("התחל משחק"), 27, UiFactory.CartoonWhite,
-                TextAnchor.MiddleCenter, 1f, hardShadow: false);
+            var label = UiFactory.CartoonText(hit, "Label", VisualRtl(labelHebrew), (int)ButtonFontSize,
+                UiFactory.CartoonWhite, TextAnchor.MiddleCenter, ButtonOutlinePx, hardShadow: false);
+            UiFactory.OffsetTextStack(label, new Vector2(0f, ButtonLabelYOffset));
+            label.raycastTarget = false;
+            label.transform.SetAsLastSibling();
+
+            var pulse = art.gameObject.AddComponent<RulesCtaPulse>();
+            pulse.Bind(art, btn);
 
             btn.onClick.AddListener(() =>
             {
@@ -323,6 +401,55 @@ namespace TapTheFrog.UI
             });
             UiKeyboard.WireSubmit(btn);
             return btn;
+        }
+    }
+
+    /// <summary>
+    /// Scale-pulses the leaf CTA art only (label stays static). Brighten/press via Button ColorTint.
+    /// </summary>
+    sealed class RulesCtaPulse : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
+        IPointerDownHandler, IPointerUpHandler
+    {
+        RectTransform _art;
+        Button _button;
+        Vector3 _baseScale;
+        bool _hover;
+        bool _pressed;
+
+        public void Bind(RectTransform art, Button button)
+        {
+            _art = art;
+            _button = button;
+            _baseScale = art != null ? art.localScale : Vector3.one;
+        }
+
+        public void OnPointerEnter(PointerEventData eventData) => _hover = true;
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            _hover = false;
+            _pressed = false;
+        }
+
+        public void OnPointerDown(PointerEventData eventData) => _pressed = true;
+        public void OnPointerUp(PointerEventData eventData) => _pressed = false;
+
+        void Update()
+        {
+            if (_art == null)
+                return;
+
+            var idle = 1f + Mathf.Sin(Time.unscaledTime * 3.1f) * 0.035f;
+            float target;
+            if (_button != null && _button.interactable && _pressed)
+                target = 0.90f;
+            else if (_button != null && _button.interactable && _hover)
+                target = 0.94f; // Hover shrinks slightly (not grow).
+            else
+                target = idle;
+
+            var s = Mathf.Lerp(_art.localScale.x / Mathf.Max(0.001f, _baseScale.x), target,
+                1f - Mathf.Exp(-16f * Time.unscaledDeltaTime));
+            _art.localScale = _baseScale * s;
         }
     }
 
