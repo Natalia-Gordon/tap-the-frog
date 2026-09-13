@@ -38,7 +38,8 @@ jobs:
       version_code: ${{ steps.version.outputs.code }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        # Match last green CI (a23359d): checkout@v4 + unity-builder@v4.
+        uses: actions/checkout@v4
         with:
           lfs: true
 
@@ -150,7 +151,7 @@ jobs:
           android: false
 
       - name: Cache Library
-        uses: actions/cache@v6
+        uses: actions/cache@v4
         with:
           path: Library
           key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
@@ -158,10 +159,11 @@ jobs:
             Library-Android-
 
       - name: Build Android AAB
-        uses: game-ci/unity-builder@v6
+        # IMPORTANT: stay on unity-builder@v4. Upgrading to @v6 (commit 1f3b7ff) broke
+        # Personal UNITY_LICENSE activation (1404 / serial invalid) after a green @v4 run.
+        uses: game-ci/unity-builder@v4
         env:
-          # Personal: UNITY_LICENSE + email/password only (never UNITY_SERIAL — causes 20110).
-          # Pro/Plus: UNITY_SERIAL + email/password (omit UNITY_LICENSE).
+          # Personal: UNITY_LICENSE + email/password. Do not pass a Personal UNITY_SERIAL.
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
@@ -187,7 +189,7 @@ jobs:
           buildsPath: Builds/Android
 
       - name: Upload AAB artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: TapTheFrog-Android-AAB-${{ steps.version.outputs.name }}
           path: |

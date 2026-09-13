@@ -31,6 +31,8 @@ Play Store upload steps: [google-play-publish.md](google-play-publish.md)
 
 Open the `.ulf` file: **Win+R** → `C:\ProgramData\Unity\Unity_lic.ulf` → copy **all** contents.
 
+**CI pin:** keep `game-ci/unity-builder@v4`. Upgrading to `@v6` broke Personal activation on this repo after a green `@v4` run (see Actions run on `a23359d` vs `1f3b7ff`).
+
 ---
 
 ## 2. Android SDK + JDK (Windows)
@@ -202,20 +204,14 @@ Unity rejected serial-based activation. For **Personal**, this means a `UNITY_SE
 
 ### `Failed to return the Personal license seat` / `Ulf license file not found (1404)`
 
-This is almost always a **cleanup warning after activation already failed**. Search the log **above** for `Failed to login`, `Failed to activate`, `serial invalid`, or `no available seats` — not only the 1404 line at the end.
+This is almost always a **cleanup warning after activation already failed**. Search the log **above** for `Failed to login`, `Failed to activate`, `serial invalid`, or `no available seats`.
+
+1. Confirm the workflow still uses **`game-ci/unity-builder@v4`** (not `@v6`).
+2. Delete any `UNITY_SERIAL` secret if you also have `UNITY_LICENSE`.
+3. Re-paste a fresh `Unity_lic.ulf` into `UNITY_LICENSE` if you refreshed licenses in Hub.
+4. Re-run **Build Android AAB** (concurrency allows only one run at a time).
 
 The docker line `Unable to find image 'unityci/editor:...' locally` is normal before pull; ignore it if the image then downloads successfully.
-
-1. Open [id.unity.com](https://id.unity.com) → release held seats (or sign out / deactivate other machines).
-2. Locally: Hub → **Licenses → Add → Get a free personal license** (even if one is listed).
-3. Refresh the GitHub secret:
-   ```powershell
-   .\scripts\setup-github-ci-secrets.ps1
-   ```
-   Paste clipboard into `UNITY_LICENSE` (must start with `<?xml`). Delete any `UNITY_SERIAL` secret.
-4. Confirm `UNITY_EMAIL` / `UNITY_PASSWORD` work at id.unity.com (letters+numbers password if GameCI rejects special chars).
-5. If Hub `.ulf` still fails: **Actions → Generate Unity ALF (manual license)** → upload at [license.unity3d.com/manual](https://license.unity3d.com/manual) → paste downloaded `.ulf` into `UNITY_LICENSE`.
-6. Push latest workflow, then re-run **Verify Unity License** → **Build Android AAB** (only one run at a time).
 
 ### Manual license fallback (Personal)
 
