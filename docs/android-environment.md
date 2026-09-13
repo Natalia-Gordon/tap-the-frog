@@ -135,11 +135,13 @@ Helper (local, prints what to paste — does not upload secrets):
 
 | Secret | Value |
 |--------|--------|
-| `UNITY_LICENSE` | Full contents of `Unity_lic.ulf` (XML starting with `<?xml`) |
+| `UNITY_LICENSE` | Full contents of `Unity_lic.ulf` (XML starting with `<?xml`). CI extracts the Personal serial from `DeveloperData` and activates with that + email/password. |
 | `UNITY_EMAIL` | Unity ID email (exact address from [id.unity.com](https://id.unity.com)) |
-| `UNITY_PASSWORD` | Unity ID password |
+| `UNITY_PASSWORD` | Unity ID password (prefer letters+numbers only) |
 
-**Unity Pro / Plus:** use `UNITY_SERIAL` + `UNITY_EMAIL` + `UNITY_PASSWORD` (no `UNITY_LICENSE`).
+**Unity Pro / Plus:** set `UNITY_SERIAL` + `UNITY_EMAIL` + `UNITY_PASSWORD` (omit `UNITY_LICENSE`).
+
+**Personal note:** do **not** also create a Pro-style `UNITY_SERIAL` secret. Keep `UNITY_LICENSE` only; the workflow derives the serial.
 
 #### Android signing (required for Play Store AAB)
 
@@ -192,11 +194,13 @@ Usually caused by failed login (no access token), or wrong license file.
 
 - `UNITY_LICENSE` must be **`Unity_lic.ulf`**, not `UnityEntitlementLicense.xml`.
 - Re-activate in Hub: **Licenses → Add → Get a free personal license**, then re-copy `.ulf`.
-- For **Personal**, do **not** also set `UNITY_SERIAL` (Pro/Plus only).
+- CI activates Personal via **serial extracted from the `.ulf`**, not by mounting the ULF alone (Unity 6 / Hub entitlement era).
 
 ### `Failed to return the Personal license seat` / `Ulf license file not found (1404)`
 
-This is almost always a **cleanup warning after activation already failed**. Search the log **above** for login / activation / “no available seats”.
+This is almost always a **cleanup warning after activation already failed**. Search the log **above** for `Failed to login`, `Failed to activate`, or `no available seats` — not only the 1404 line at the end.
+
+The docker line `Unable to find image 'unityci/editor:...' locally` is normal before pull; ignore it if the image then downloads successfully.
 
 1. Open [id.unity.com](https://id.unity.com) → release held seats (or sign out / deactivate other machines).
 2. Locally: Hub → **Licenses → Add → Get a free personal license** (even if one is listed).
@@ -204,11 +208,9 @@ This is almost always a **cleanup warning after activation already failed**. Sea
    ```powershell
    .\scripts\setup-github-ci-secrets.ps1
    ```
-   Paste clipboard into `UNITY_LICENSE` (must start with `<?xml`).
+   Paste clipboard into `UNITY_LICENSE` (must start with `<?xml` and include `DeveloperData`).
 4. Confirm `UNITY_EMAIL` / `UNITY_PASSWORD` work at id.unity.com (letters+numbers password if GameCI rejects special chars).
-5. Re-run **Build Android AAB** (only one run at a time — workflow concurrency is enabled).
-
-The docker line `Unable to find image 'unityci/editor:...' locally` is normal before pull; ignore it if the image then downloads successfully.
+5. Push the latest `.github/workflows/android-aab.yml` (serial-from-ULF activation), then re-run **Verify Unity License** → **Build Android AAB** (only one run at a time).
 
 ### Manual license fallback (Personal)
 

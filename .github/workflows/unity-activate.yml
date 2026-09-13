@@ -1,4 +1,4 @@
-# Checks Unity secrets are present (and optionally tests login API).
+# Checks Unity secrets and that a Personal serial can be derived from UNITY_LICENSE.
 # GitHub → Actions → Verify Unity License → Run workflow
 name: Verify Unity License
 
@@ -26,11 +26,23 @@ jobs:
             echo "::error::Set UNITY_LICENSE (personal) or UNITY_SERIAL (Pro/Plus) in GitHub Secrets."
             exit 1
           fi
-          if [ -n "${UNITY_LICENSE:-}" ] && ! printf '%s' "$UNITY_LICENSE" | head -c 5 | grep -q '<?xml'; then
-            echo "::error::UNITY_LICENSE must be Unity_lic.ulf XML, not UnityEntitlementLicense.xml."
-            exit 1
+          if [ -n "${UNITY_LICENSE:-}" ]; then
+            if ! printf '%s' "$UNITY_LICENSE" | head -c 5 | grep -q '<?xml'; then
+              echo "::error::UNITY_LICENSE must be Unity_lic.ulf XML, not UnityEntitlementLicense.xml."
+              exit 1
+            fi
+            B64=$(printf '%s' "$UNITY_LICENSE" | sed -n 's/.*DeveloperData[^>]*Value="\([^"]*\)".*/\1/p' | head -n 1)
+            if [ -z "$B64" ]; then
+              echo "::error::UNITY_LICENSE has no DeveloperData — re-activate Personal in Hub and re-paste Unity_lic.ulf."
+              exit 1
+            fi
+            SERIAL=$(printf '%s' "$B64" | base64 -d | tr -d '\r\n')
+            echo "::add-mask::$SERIAL"
+            echo "Personal serial derived OK (length ${#SERIAL}). CI will activate with UNITY_SERIAL + email/password."
+          else
+            echo "UNITY_SERIAL secret present (Pro/Plus path)."
           fi
-          echo "Unity secrets present: UNITY_EMAIL, UNITY_PASSWORD, UNITY_LICENSE/UNITY_SERIAL."
+          echo "Unity secrets look configured."
 
       - name: Optional Unity login check
         continue-on-error: true

@@ -94,8 +94,11 @@ jobs:
               echo "UNITY_LICENSE length OK ($LICENSE_LEN chars)."
             fi
           fi
-          if [ -n "${UNITY_SERIAL:-}" ] && [ -n "${UNITY_LICENSE:-}" ]; then
-            echo "::warning::Both UNITY_SERIAL and UNITY_LICENSE are set. Prefer Personal (LICENSE only) or Pro (SERIAL only) — not both."
+          if [ -n "${UNITY_LICENSE:-}" ]; then
+            if ! printf '%s' "$UNITY_LICENSE" | grep -q 'DeveloperData'; then
+              echo "::error::UNITY_LICENSE has no DeveloperData field. Re-activate Personal in Hub (Licenses → Add → Get a free personal license) and re-paste Unity_lic.ulf."
+              missing=1
+            fi
           fi
           if [ -z "${TAPTHEFROG_KEYSTORE_BASE64}" ] || [ -z "${TAPTHEFROG_KEYSTORE_PASS}" ]; then
             echo "::error::Missing TAPTHEFROG_KEYSTORE_BASE64 or TAPTHEFROG_KEYSTORE_PASS — release AAB requires upload keystore signing."
@@ -107,6 +110,38 @@ jobs:
             exit 1
           fi
           echo "Required Unity secrets are configured."
+
+      # Unity 6 / GameCI: Personal ULF paste often fails to activate; serial extracted from
+      # DeveloperData in Unity_lic.ulf + email/password is the reliable path.
+      - name: Derive UNITY_SERIAL for activation
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL_SECRET: ${{ secrets.UNITY_SERIAL }}
+        run: |
+          set -euo pipefail
+          SERIAL=""
+          if [ -n "${UNITY_LICENSE:-}" ]; then
+            B64=$(printf '%s' "$UNITY_LICENSE" | sed -n 's/.*DeveloperData[^>]*Value="\([^"]*\)".*/\1/p' | head -n 1)
+            if [ -z "$B64" ]; then
+              echo "::error::Could not find DeveloperData Value= in UNITY_LICENSE."
+              exit 1
+            fi
+            SERIAL=$(printf '%s' "$B64" | base64 -d | tr -d '\r\n')
+            echo "Derived UNITY_SERIAL from UNITY_LICENSE (length ${#SERIAL})."
+          elif [ -n "${UNITY_SERIAL_SECRET:-}" ]; then
+            SERIAL=$(printf '%s' "$UNITY_SERIAL_SECRET" | tr -d '\r\n')
+            echo "Using UNITY_SERIAL secret (Pro/Plus)."
+          else
+            echo "::error::Need UNITY_LICENSE (Personal) or UNITY_SERIAL (Pro/Plus)."
+            exit 1
+          fi
+          if [ "${#SERIAL}" -lt 10 ]; then
+            echo "::error::UNITY_SERIAL looks invalid (length ${#SERIAL})."
+            exit 1
+          fi
+          # Mask in logs; do not echo the serial value.
+          echo "::add-mask::$SERIAL"
+          echo "UNITY_SERIAL=$SERIAL" >> "$GITHUB_ENV"
 
       - name: Decode and verify release keystore
         env:
@@ -159,9 +194,10 @@ jobs:
       - name: Build Android AAB
         uses: game-ci/unity-builder@v6
         env:
-          # Personal: UNITY_LICENSE + email/password (do not also set UNITY_SERIAL).
-          # Pro/Plus: UNITY_SERIAL + email/password (omit UNITY_LICENSE).
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          # Personal (Unity 6): UNITY_SERIAL derived from Unity_lic.ulf + email/password.
+          # Pro/Plus: UNITY_SERIAL secret + email/password.
+          # Do not pass UNITY_LICENSE here — ULF-only activation is flaky and leaves 1404 on return.
+          UNITY_SERIAL: ${{ env.UNITY_SERIAL }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           TAPTHEFROG_KEYSTORE_PASS: ${{ secrets.TAPTHEFROG_KEYSTORE_PASS }}
