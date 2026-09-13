@@ -74,11 +74,16 @@ Or from Unity Editor: **Tap the Frog → Build Android AAB (Release)**
 
 **Note: "R8 metadata not included"?** Release minify (R8) is enabled in Player Settings / `AndroidBuildMenu`. Rebuild and upload a new AAB to clear the Play Console notice.
 
-**Warnings: missing mapping / native symbols?** Release builds now emit:
-- `Builds/Android/mapping.txt` — R8 deobfuscation (upload with the AAB)
-- `Builds/Android/*-IL2CPP.symbols.zip` — native/IL2CPP symbols for Android Vitals
+**Error: Failed to read key tapthefrog from store ... keystore: null?**  
+CI could not unlock the upload keystore. Usually:
+1. `TAPTHEFROG_KEY_PASS` secret is empty or wrong — leave it unset (or set equal to store password). Workflow now falls back to `TAPTHEFROG_KEYSTORE_PASS`.
+2. `TAPTHEFROG_KEYSTORE_BASE64` is truncated/corrupt — re-copy from local file:
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("tools\tapthefrog-release.keystore")) | Set-Clipboard
+   ```
+3. `TAPTHEFROG_KEYSTORE_PASS` does not match the password used when creating the keystore.
 
-CI uploads both via `r0adkll/upload-google-play`. Manually: Play Console → **App bundle explorer** → artifact → **Downloads** → Assets → upload mapping + symbols.
+The workflow decodes + verifies the keystore with `keytool` before Unity builds.
 
 ### Privacy
 

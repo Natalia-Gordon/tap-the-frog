@@ -92,6 +92,40 @@ jobs:
           fi
           echo "Required Unity secrets are configured."
 
+      - name: Decode and verify release keystore
+        env:
+          TAPTHEFROG_KEYSTORE_BASE64: ${{ secrets.TAPTHEFROG_KEYSTORE_BASE64 }}
+          TAPTHEFROG_KEYSTORE_PASS: ${{ secrets.TAPTHEFROG_KEYSTORE_PASS }}
+          TAPTHEFROG_KEY_PASS: ${{ secrets.TAPTHEFROG_KEY_PASS }}
+        run: |
+          set -euo pipefail
+          mkdir -p tools
+          # Strip whitespace/newlines that break base64 decode in GitHub secrets.
+          printf '%s' "$TAPTHEFROG_KEYSTORE_BASE64" | tr -d '\r\n\t ' | base64 -d > tools/tapthefrog-release.keystore
+          BYTES=$(wc -c < tools/tapthefrog-release.keystore | tr -d ' ')
+          echo "Keystore bytes: $BYTES"
+          if [ "$BYTES" -lt 64 ]; then
+            echo "::error::Decoded keystore is too small ($BYTES bytes). Re-encode TAPTHEFROG_KEYSTORE_BASE64 from tools/tapthefrog-release.keystore."
+            exit 1
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openjdk-17-jre-headless >/dev/null
+          KEY_PASS="${TAPTHEFROG_KEY_PASS:-$TAPTHEFROG_KEYSTORE_PASS}"
+          if ! keytool -list -keystore tools/tapthefrog-release.keystore \
+              -storepass "$TAPTHEFROG_KEYSTORE_PASS" \
+              -alias tapthefrog >/tmp/keystore-list.txt 2>&1; then
+            echo "::error::Cannot unlock keystore / read alias 'tapthefrog'."
+            echo "Check TAPTHEFROG_KEYSTORE_PASS matches the password used when creating tools/tapthefrog-release.keystore."
+            echo "Re-generate the GitHub secret:"
+            echo '  [Convert]::ToBase64String([IO.File]::ReadAllBytes("tools\tapthefrog-release.keystore")) | Set-Clipboard'
+            cat /tmp/keystore-list.txt || true
+            exit 1
+          fi
+          echo "Keystore OK: alias tapthefrog is readable with TAPTHEFROG_KEYSTORE_PASS."
+          echo "Effective key password source: $([ -n "${TAPTHEFROG_KEY_PASS:-}" ] && echo TAPTHEFROG_KEY_PASS || echo TAPTHEFROG_KEYSTORE_PASS)"
+          # Note: if TAPTHEFROG_KEY_PASS is set to a different wrong value, Gradle signing still fails —
+          # leave KEY_PASS empty in GitHub secrets unless the key password truly differs from the store password.
+
       - name: Free disk space
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
@@ -115,7 +149,8 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           TAPTHEFROG_KEYSTORE_PASS: ${{ secrets.TAPTHEFROG_KEYSTORE_PASS }}
-          TAPTHEFROG_KEY_PASS: ${{ secrets.TAPTHEFROG_KEY_PASS }}
+          # Empty KEY_PASS secret must not wipe the alias password — fall back to store pass.
+          TAPTHEFROG_KEY_PASS: ${{ secrets.TAPTHEFROG_KEY_PASS || secrets.TAPTHEFROG_KEYSTORE_PASS }}
           TAPTHEFROG_KEY_ALIAS: tapthefrog
           TAPTHEFROG_VERSION_NAME: ${{ steps.version.outputs.name }}
           TAPTHEFROG_VERSION_CODE: ${{ steps.version.outputs.code }}
@@ -125,11 +160,12 @@ jobs:
           buildMethod: TapTheFrog.Editor.CommandLineBuild.BuildAndroidAabForCi
           androidExportType: androidAppBundle
           androidTargetSdkVersion: AndroidApiLevel36
+          # Keystore already decoded + verified above — do not pass androidKeystoreBase64
+          # (GameCI would re-decode and can corrupt the file if the secret has whitespace).
           androidKeystoreName: tools/tapthefrog-release.keystore
-          androidKeystoreBase64: ${{ secrets.TAPTHEFROG_KEYSTORE_BASE64 }}
           androidKeystorePass: ${{ secrets.TAPTHEFROG_KEYSTORE_PASS }}
           androidKeyaliasName: tapthefrog
-          androidKeyaliasPass: ${{ secrets.TAPTHEFROG_KEY_PASS }}
+          androidKeyaliasPass: ${{ secrets.TAPTHEFROG_KEY_PASS || secrets.TAPTHEFROG_KEYSTORE_PASS }}
           allowDirtyBuild: true
           buildsPath: Builds/Android
 
