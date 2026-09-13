@@ -8,7 +8,7 @@ Write-Host ""
 Write-Host "Add these at: GitHub repo → Settings → Secrets and variables → Actions → New repository secret"
 Write-Host ""
 
-# Unity license (.ulf) — CI derives UNITY_SERIAL from DeveloperData inside this file.
+# Unity license (.ulf) — Personal CI uses full file contents as UNITY_LICENSE (not serial).
 $ulfCandidates = @(
     "$env:ProgramData\Unity\Unity_lic.ulf",
     "$env:USERPROFILE\.local\share\unity3d\Unity\Unity_lic.ulf"
@@ -22,26 +22,20 @@ if ($ulf) {
     if ($text -notmatch '^\s*<\?xml') {
         Write-Host "  WARNING: file does not start with <?xml — wrong file?" -ForegroundColor Yellow
     }
-    $serialMatch = [regex]::Match($text, 'DeveloperData[^>]*Value="([^"]+)"')
-    if ($serialMatch.Success) {
-        $serial = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($serialMatch.Groups[1].Value)).Trim()
-        Write-Host "  DeveloperData serial length: $($serial.Length) (CI extracts this automatically; no UNITY_SERIAL secret needed for Personal)." -ForegroundColor DarkGray
-    } else {
-        Write-Host "  WARNING: no DeveloperData in .ulf — Hub → Licenses → Add → Get a free personal license, then re-run." -ForegroundColor Yellow
-    }
     Set-Clipboard -Value $text
     Write-Host "  Copied UNITY_LICENSE (full .ulf) to clipboard." -ForegroundColor DarkGray
-    Write-Host "  If CI says 'Failed to return Personal license seat' / 1404:" -ForegroundColor DarkGray
-    Write-Host "    1) https://id.unity.com → release held seats / sign out other machines" -ForegroundColor DarkGray
-    Write-Host "    2) Hub → Licenses → Add → Get a free personal license (refresh .ulf)" -ForegroundColor DarkGray
-    Write-Host "    3) Re-run this script and update the UNITY_LICENSE secret" -ForegroundColor DarkGray
-    Write-Host "    4) Do NOT set a Pro UNITY_SERIAL secret when using Personal UNITY_LICENSE" -ForegroundColor DarkGray
+    Write-Host "  Do NOT create a UNITY_SERIAL secret for Personal (causes Code 20110 serial invalid)." -ForegroundColor Yellow
+    Write-Host "  If CI still fails activation:" -ForegroundColor DarkGray
+    Write-Host "    1) https://id.unity.com → release held seats" -ForegroundColor DarkGray
+    Write-Host "    2) Hub → Licenses → Add → Get a free personal license, then re-run this script" -ForegroundColor DarkGray
+    Write-Host "    3) Or run Actions → Generate Unity ALF (manual license) and paste the downloaded .ulf" -ForegroundColor DarkGray
     Write-Host ""
 } else {
     Write-Host "UNITY_LICENSE" -ForegroundColor Yellow
     Write-Host "  Not found. In Unity Hub → Preferences → Licenses → Add → Get a free personal license."
     Write-Host "  Then re-run this script. Expected path: C:\ProgramData\Unity\Unity_lic.ulf"
     Write-Host "  Do not paste UnityEntitlementLicense.xml — GameCI needs Unity_lic.ulf."
+    Write-Host "  Fallback: Actions → Generate Unity ALF → license.unity3d.com/manual → paste .ulf"
     Write-Host ""
 }
 

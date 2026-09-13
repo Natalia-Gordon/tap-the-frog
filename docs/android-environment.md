@@ -135,13 +135,13 @@ Helper (local, prints what to paste — does not upload secrets):
 
 | Secret | Value |
 |--------|--------|
-| `UNITY_LICENSE` | Full contents of `Unity_lic.ulf` (XML starting with `<?xml`). CI extracts the Personal serial from `DeveloperData` and activates with that + email/password. |
+| `UNITY_LICENSE` | Full contents of `Unity_lic.ulf` (XML starting with `<?xml`) |
 | `UNITY_EMAIL` | Unity ID email (exact address from [id.unity.com](https://id.unity.com)) |
 | `UNITY_PASSWORD` | Unity ID password (prefer letters+numbers only) |
 
 **Unity Pro / Plus:** set `UNITY_SERIAL` + `UNITY_EMAIL` + `UNITY_PASSWORD` (omit `UNITY_LICENSE`).
 
-**Personal note:** do **not** also create a Pro-style `UNITY_SERIAL` secret. Keep `UNITY_LICENSE` only; the workflow derives the serial.
+**Personal:** do **not** create `UNITY_SERIAL`. Serial activation returns **Code 20110 (serial invalid)** for Personal licenses.
 
 #### Android signing (required for Play Store AAB)
 
@@ -194,11 +194,15 @@ Usually caused by failed login (no access token), or wrong license file.
 
 - `UNITY_LICENSE` must be **`Unity_lic.ulf`**, not `UnityEntitlementLicense.xml`.
 - Re-activate in Hub: **Licenses → Add → Get a free personal license**, then re-copy `.ulf`.
-- CI activates Personal via **serial extracted from the `.ulf`**, not by mounting the ULF alone (Unity 6 / Hub entitlement era).
+- Personal CI uses **`UNITY_LICENSE` + email/password** (GameCI docs). Never `UNITY_SERIAL`.
+
+### `Code 20110` / `serial invalid`
+
+Unity rejected serial-based activation. For **Personal**, this means a `UNITY_SERIAL` secret (or derived serial) was passed — **delete `UNITY_SERIAL`** and use only `UNITY_LICENSE`.
 
 ### `Failed to return the Personal license seat` / `Ulf license file not found (1404)`
 
-This is almost always a **cleanup warning after activation already failed**. Search the log **above** for `Failed to login`, `Failed to activate`, or `no available seats` — not only the 1404 line at the end.
+This is almost always a **cleanup warning after activation already failed**. Search the log **above** for `Failed to login`, `Failed to activate`, `serial invalid`, or `no available seats` — not only the 1404 line at the end.
 
 The docker line `Unable to find image 'unityci/editor:...' locally` is normal before pull; ignore it if the image then downloads successfully.
 
@@ -208,9 +212,10 @@ The docker line `Unable to find image 'unityci/editor:...' locally` is normal be
    ```powershell
    .\scripts\setup-github-ci-secrets.ps1
    ```
-   Paste clipboard into `UNITY_LICENSE` (must start with `<?xml` and include `DeveloperData`).
+   Paste clipboard into `UNITY_LICENSE` (must start with `<?xml`). Delete any `UNITY_SERIAL` secret.
 4. Confirm `UNITY_EMAIL` / `UNITY_PASSWORD` work at id.unity.com (letters+numbers password if GameCI rejects special chars).
-5. Push the latest `.github/workflows/android-aab.yml` (serial-from-ULF activation), then re-run **Verify Unity License** → **Build Android AAB** (only one run at a time).
+5. If Hub `.ulf` still fails: **Actions → Generate Unity ALF (manual license)** → upload at [license.unity3d.com/manual](https://license.unity3d.com/manual) → paste downloaded `.ulf` into `UNITY_LICENSE`.
+6. Push latest workflow, then re-run **Verify Unity License** → **Build Android AAB** (only one run at a time).
 
 ### Manual license fallback (Personal)
 
