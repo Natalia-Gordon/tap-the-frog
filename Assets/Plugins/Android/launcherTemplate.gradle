@@ -45,15 +45,16 @@ android {
             minifyEnabled **MINIFY_DEBUG**
             // Resource shrinking requires minify; keep debug unshrunk for faster iteration.
             shrinkResources false
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), project(':unityLibrary').file('proguard-launcher.txt')**SIGNCONFIG**
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')**SIGNCONFIG**
         }
         release {
             // Matches https://developer.android.com/topic/performance/app-optimization/enable-app-optimization
             // (legacy DSL for AGP < 9.3 — Unity 6000.5 ships AGP 9.0).
+            // Do not add extra proguardFiles that live only under Assets/Plugins/Android —
+            // Unity only ships proguard-user.txt into unityLibrary (consumer rules).
             minifyEnabled **MINIFY_RELEASE**
             shrinkResources **MINIFY_RELEASE**
-            // proguard-launcher.txt enables class repackaging (Play optimization report).
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), project(':unityLibrary').file('proguard-launcher.txt')**SIGNCONFIG**
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')**SIGNCONFIG**
         }
     }**PACKAGING****PLAY_ASSET_PACKS****SPLITS**
 **BUILT_APK_LOCATION**

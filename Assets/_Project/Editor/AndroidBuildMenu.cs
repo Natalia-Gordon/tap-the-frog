@@ -59,7 +59,7 @@ namespace TapTheFrog.Editor
                 "versionName=" + PlayerSettings.bundleVersion +
                 " versionCode=" + PlayerSettings.Android.bundleVersionCode +
                 " minifyRelease=true shrinkResources=template managedStrip=High" +
-                " createSymbols=Public proguardLauncher=repackageclasses");
+                " createSymbols=Public");
         }
 
         /// <summary>

@@ -85,7 +85,7 @@ For **Unity IL2CPP**, this score is often misleading:
 
 Already enabled: R8 full mode, resource shrinking, managed strip **High**, IL2CPP OptimizeSize, strip engine code.
 
-**Class repackaging** is enabled via `Assets/Plugins/Android/proguard-launcher.txt` (launcher `proguardFiles` — not `proguard-user.txt`, which AGP 9 rejects for global options). Rebuild + upload a new AAB to refresh the report; expect the “Class repackaging” row to turn on. The obfuscation % may stay modest because Unity’s `proguard-unity.txt` must `-keep` engine JNI classes.
+**Class repackaging** (Play report grey “−”) needs AGP 9.1+ defaults or launcher-module ProGuard rules. Unity only ships `proguard-user.txt` into Gradle as **consumer** rules, where AGP 9 rejects globals like `-repackageclasses` — so we keep CI on `proguard-android-optimize.txt` only. The obfuscation % may stay modest because Unity’s `proguard-unity.txt` must `-keep` engine JNI classes and most game code is IL2CPP native (not counted in DEX %).
 
 ---
 

@@ -1,7 +1,0 @@
-# Launcher-module R8 rules (NOT a consumerProguardFile).
-# Global options like -repackageclasses are invalid in proguard-user.txt under AGP 9+.
-#
-# Play Console "App optimization" → Class repackaging.
-
--allowaccessmodification
--repackageclasses ''
