@@ -98,12 +98,13 @@ namespace TapTheFrog.Editor
         /// <summary>
         /// Version sources (first match wins for overrides):
         /// 1. Env TAPTHEFROG_VERSION_NAME / TAPTHEFROG_VERSION_CODE (CI)
-        /// 2. Existing ProjectSettings values when already set
-        /// 3. Defaults for a fresh project
+        /// 2. Env VERSION / ANDROID_VERSION_CODE (game-ci unity-builder)
+        /// 3. Existing ProjectSettings values when already set
+        /// 4. Defaults for a fresh project
         /// </summary>
         static void ApplyVersion()
         {
-            var name = Environment.GetEnvironmentVariable("TAPTHEFROG_VERSION_NAME");
+            var name = FirstNonEmptyEnv("TAPTHEFROG_VERSION_NAME", "VERSION");
             if (!string.IsNullOrWhiteSpace(name))
                 PlayerSettings.bundleVersion = name.Trim();
             else if (string.IsNullOrWhiteSpace(PlayerSettings.bundleVersion) ||
@@ -111,11 +112,23 @@ namespace TapTheFrog.Editor
                      PlayerSettings.bundleVersion == "0.1.0")
                 PlayerSettings.bundleVersion = DefaultVersionName;
 
-            var codeEnv = Environment.GetEnvironmentVariable("TAPTHEFROG_VERSION_CODE");
+            var codeEnv = FirstNonEmptyEnv("TAPTHEFROG_VERSION_CODE", "ANDROID_VERSION_CODE");
             if (int.TryParse(codeEnv, out var code) && code > 0)
                 PlayerSettings.Android.bundleVersionCode = code;
             else if (PlayerSettings.Android.bundleVersionCode < DefaultVersionCode)
                 PlayerSettings.Android.bundleVersionCode = DefaultVersionCode;
+        }
+
+        static string FirstNonEmptyEnv(params string[] keys)
+        {
+            foreach (var key in keys)
+            {
+                var value = Environment.GetEnvironmentVariable(key);
+                if (!string.IsNullOrWhiteSpace(value))
+                    return value.Trim();
+            }
+
+            return null;
         }
 
         public static bool Build(bool appBundle, bool release)

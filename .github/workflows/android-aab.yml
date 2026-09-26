@@ -48,8 +48,8 @@ jobs:
         run: |
           set -euo pipefail
           # Play requires a unique, monotonically increasing versionCode.
-          # Use run_number, floored at ProjectSettings AndroidBundleVersionCode (currently 2).
-          MIN_CODE=2
+          # Floor above codes already uploaded (3+ used); GITHUB_RUN_NUMBER keeps growing.
+          MIN_CODE=10
           CODE="${GITHUB_RUN_NUMBER}"
           if [ "$CODE" -lt "$MIN_CODE" ]; then
             CODE="$MIN_CODE"
@@ -179,6 +179,10 @@ jobs:
           buildMethod: TapTheFrog.Editor.CommandLineBuild.BuildAndroidAabForCi
           androidExportType: androidAppBundle
           androidTargetSdkVersion: AndroidApiLevel36
+          # Force unique Play versionCode (env alone was ignored → reused ProjectSettings code 3).
+          versioning: Custom
+          version: ${{ steps.version.outputs.name }}
+          androidVersionCode: ${{ steps.version.outputs.code }}
           # Keystore already decoded + verified above — do not pass androidKeystoreBase64
           # (GameCI would re-decode and can corrupt the file if the secret has whitespace).
           androidKeystoreName: tools/tapthefrog-release.keystore

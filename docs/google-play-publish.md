@@ -1,7 +1,7 @@
 # Google Play — Tap the Frog
 
 Package: `com.nataliagordon.tapthefrog`  
-Version: **1.0.1+** (versionCode starts at **2**; CI bumps per run)  
+Version: **1.0.10+** (versionCode floor **10**; CI uses `1.0.<run_number>` / run_number, floored at 10)
 Target API: **36** (Google Play requirement as of Aug 31, 2026)
 
 **Environment setup (SDK, JDK, keystore, CI):** [android-environment.md](android-environment.md)
@@ -26,8 +26,8 @@ $env:TAPTHEFROG_KEY_PASS      = "your-key-password"   # can match store pass
 Optional version override:
 
 ```powershell
-$env:TAPTHEFROG_VERSION_NAME = "1.0.2"
-$env:TAPTHEFROG_VERSION_CODE = "3"
+$env:TAPTHEFROG_VERSION_NAME = "1.0.11"
+$env:TAPTHEFROG_VERSION_CODE = "11"
 ```
 
 ### Build release AAB
@@ -122,7 +122,7 @@ Workflow: **Build Android AAB** (`.github/workflows/android-aab.yml`)
 On push to `main`/`master` (and on manual **Run workflow**), CI:
 
 1. Builds a **release-signed** AAB.
-2. Sets **versionName** = `1.0.<run_number>` and **versionCode** = `run_number` (min 2).
+2. Sets **versionName** = `1.0.<run_number>` and **versionCode** = `run_number` (min **10**), via GameCI `versioning: Custom` + build env.
 3. Uploads to **Internal testing** with release name `TapTheFrog_<version>` and notes from `store/whatsnew/`.
 
 ### One-time: Google Play API access
