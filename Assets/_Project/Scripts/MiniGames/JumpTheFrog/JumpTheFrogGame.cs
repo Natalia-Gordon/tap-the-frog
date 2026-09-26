@@ -354,12 +354,13 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             BuildHud(_canvas.transform);
 
             var safe = UiFactory.GetSafeAreaPadding(_canvas);
+            var sides = UiFactory.GetMirroredHorizontalSafe(_canvas);
             var edge = 40f;
             var bottom = 40f + safe.z;
             UiFactory.JumpOneButton(_canvas.transform, "Jump1", new Vector2(0, 0),
-                new Vector2(edge + safe.x, bottom), () => TryJump(1));
+                new Vector2(edge + sides.x, bottom), () => TryJump(1));
             UiFactory.JumpDoubleButton(_canvas.transform, "Jump2", new Vector2(1, 0),
-                new Vector2(-(edge + safe.y), bottom), () => TryJump(2));
+                new Vector2(-(edge + sides.y), bottom), () => TryJump(2));
         }
 
         void BuildPondBackground(Transform parent)
@@ -491,12 +492,13 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         void BuildHud(Transform parent)
         {
             var safe = UiFactory.GetSafeAreaPadding(_canvas);
+            var sides = UiFactory.GetMirroredHorizontalSafe(_canvas);
             UiFactory.HudClocksChip(parent, "TimerHud", UiFactory.ChipBrown, out _timerText, "59",
-                safe.x, safe.w);
+                sides.x, safe.w);
 
             var starsRow = UiFactory.Empty(parent, "StarsHud", Vector2.zero, new Vector2(260, 48));
             UiFactory.AnchorCorner(starsRow, new Vector2(0, 1),
-                new Vector2(28 + safe.x, -(98 + safe.w)), new Vector2(260, 48));
+                new Vector2(28 + sides.x, -(98 + safe.w)), new Vector2(260, 48));
             _starSlots = new Image[5];
             for (var i = 0; i < 5; i++)
             {
@@ -512,7 +514,7 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             var help = UiFactory.Button(parent, "Help", Vector2.zero, new Vector2(64, 64),
                 UiFactory.Charcoal, "?", 34);
             UiFactory.AnchorCorner(help.GetComponent<RectTransform>(), new Vector2(1, 1),
-                new Vector2(-(100 + safe.y), -(20 + safe.w)),
+                new Vector2(-(100 + sides.y), -(20 + safe.w)),
                 new Vector2(64, 64));
             help.onClick.AddListener(ShowHelp);
             UiKeyboard.WireSubmit(help);
@@ -520,7 +522,7 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             var pause = UiFactory.Button(parent, "Pause", Vector2.zero, new Vector2(64, 64),
                 UiFactory.Charcoal, "||", 28);
             UiFactory.AnchorCorner(pause.GetComponent<RectTransform>(), new Vector2(1, 1),
-                new Vector2(-(28 + safe.y), -(20 + safe.w)),
+                new Vector2(-(28 + sides.y), -(20 + safe.w)),
                 new Vector2(64, 64));
             pause.onClick.AddListener(() =>
             {

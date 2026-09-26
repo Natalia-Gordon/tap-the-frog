@@ -72,7 +72,22 @@ Or from Unity Editor: **Tap the Frog → Build Android AAB (Release)**
 - **CI:** ensure `TAPTHEFROG_KEYSTORE_BASE64` + `TAPTHEFROG_KEYSTORE_PASS` secrets are set, push latest code, re-run **Build Android AAB**.
 - **Local:** set `$env:TAPTHEFROG_KEYSTORE_PASS` and run `.\scripts\publish-google-play.ps1`.
 
-**Note: "R8 metadata not included"?** Release minify (R8) is enabled in Player Settings / `AndroidBuildMenu`. Rebuild and upload a new AAB to clear the Play Console notice.
+**Note: "R8 metadata not included"?** Release minify (R8) is enabled in Player Settings / `AndroidBuildMenu`. Rebuild and upload a new AAB to clear the Play Console notice. CI also uploads `mapping.txt` + native symbols when present.
+
+### Play Console “App optimization” (Low / ~17%)
+
+For **Unity IL2CPP**, this score is often misleading:
+
+| What Play measures | What Tap the Frog actually ships |
+|--------------------|----------------------------------|
+| Obfuscation / shrinking % of **Java DEX** | Mostly thin Unity Java glue (~175KB DEX) |
+| Native / IL2CPP C++ size | **Not** counted in those % metrics |
+
+Already enabled: R8 full mode, resource shrinking, managed strip **High**, IL2CPP OptimizeSize, strip engine code.
+
+**Class repackaging** is enabled via `Assets/Plugins/Android/proguard-launcher.txt` (launcher `proguardFiles` — not `proguard-user.txt`, which AGP 9 rejects for global options). Rebuild + upload a new AAB to refresh the report; expect the “Class repackaging” row to turn on. The obfuscation % may stay modest because Unity’s `proguard-unity.txt` must `-keep` engine JNI classes.
+
+---
 
 **Note: App optimization "Low" / ~17%?** Play measures R8 on **Java/Kotlin DEX**. Unity IL2CPP games keep most logic in native `.so` files, so the percentage often stays modest even when R8 is correct. This project enables Google’s recommended pair for AGP 9:
 - `minifyEnabled` (Player Settings → Minify Release)

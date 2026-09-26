@@ -58,7 +58,8 @@ namespace TapTheFrog.Editor
                 "Android player settings configured for Tap the Frog. " +
                 "versionName=" + PlayerSettings.bundleVersion +
                 " versionCode=" + PlayerSettings.Android.bundleVersionCode +
-                " minifyRelease=true shrinkResources=template managedStrip=High createSymbols=Public");
+                " minifyRelease=true shrinkResources=template managedStrip=High" +
+                " createSymbols=Public proguardLauncher=repackageclasses");
         }
 
         /// <summary>

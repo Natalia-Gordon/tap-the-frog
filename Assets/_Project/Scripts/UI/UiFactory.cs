@@ -277,6 +277,24 @@ namespace TapTheFrog.UI
                 Mathf.Max(0f, top));
         }
 
+        /// <summary>
+        /// Horizontal safe insets for landscape HUD/controls.
+        /// Player's right edge often hosts Android system nav that Screen.safeArea under-reports —
+        /// ensure right clearance is at least the left inset (and a minimum on device).
+        /// Returns (left, right) in canvas units.
+        /// </summary>
+        public static Vector2 GetMirroredHorizontalSafe(Canvas canvas)
+        {
+            var pad = GetSafeAreaPadding(canvas);
+            var left = pad.x;
+            var right = Mathf.Max(pad.y, pad.x);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // ~48–72dp nav strip in landscape; 64 canvas units ≈ that at 1080 reference height.
+            right = Mathf.Max(right, 64f);
+#endif
+            return new Vector2(left, right);
+        }
+
         /// <summary>Sizes a child Image to cover its parent while preserving aspect (center-cropped).</summary>
         public static void FitSpriteCover(RectTransform plate, float aspectRatio)
         {
