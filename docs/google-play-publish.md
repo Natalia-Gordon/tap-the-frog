@@ -166,7 +166,7 @@ Actions → **Build Android AAB** → **Run workflow**:
 
 ### Release notes
 
-Edit before a push (CI also regenerates with the version number):
+Edit before a push (CI uploads these as-is; fallback notes are written only if a file is missing):
 
 - `store/whatsnew/whatsnew-en-US`
 - `store/whatsnew/whatsnew-he`

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -10,8 +11,8 @@ namespace TapTheFrog.Services
     {
         const string HubMusicFile = "Lilypad_Leap.mp3";
         const string WaterSplashFile = "sfx_water_splash.mp3";
-        const float MusicVolume = 0.45f;
-        const float SplashVolume = 0.85f;
+        public const float DefaultMusicVolume = 0.45f;
+        public const float DefaultSplashVolume = 0.85f;
 
         readonly SaveService _save;
         readonly Dictionary<string, AudioClip> _clipCache = new Dictionary<string, AudioClip>();
@@ -21,22 +22,72 @@ namespace TapTheFrog.Services
         MonoBehaviour _host;
         bool _musicRequested;
         bool _splashLoadStarted;
+        bool _sessionMusicMuted;
 
-        public bool Muted
+        /// <summary>Fires whenever session music mute changes (not persisted).</summary>
+        public event Action OnMusicMuteChanged;
+
+        /// <summary>Fires when a persisted volume preference changes.</summary>
+        public event Action OnVolumeChanged;
+
+        /// <summary>Session-only mute for background music. Cleared on next app launch.</summary>
+        public bool MusicMuted
         {
-            get => _save.Data.muted;
+            get => _sessionMusicMuted;
             set
             {
-                _save.Data.muted = value;
+                if (_sessionMusicMuted == value)
+                    return;
+                _sessionMusicMuted = value;
+                ApplyMusicOutput();
+                OnMusicMuteChanged?.Invoke();
+            }
+        }
+
+        /// <summary>Legacy alias — session music mute.</summary>
+        public bool Muted
+        {
+            get => MusicMuted;
+            set => MusicMuted = value;
+        }
+
+        /// <summary>Persisted background music volume (0–1).</summary>
+        public float MusicVolume
+        {
+            get => Mathf.Clamp01(_save.Data.musicVolume);
+            set
+            {
+                var v = Mathf.Clamp01(value);
+                if (Mathf.Abs(_save.Data.musicVolume - v) < 0.0005f && _save.Data.audioPrefsVersion >= 1)
+                    return;
+                _save.Data.musicVolume = v;
+                _save.Data.audioPrefsVersion = 1;
                 _save.Save();
-                AudioListener.volume = value ? 0f : 1f;
+                ApplyMusicOutput();
+                OnVolumeChanged?.Invoke();
+            }
+        }
+
+        /// <summary>Persisted water-splash SFX volume (0–1).</summary>
+        public float SplashVolume
+        {
+            get => Mathf.Clamp01(_save.Data.splashVolume);
+            set
+            {
+                var v = Mathf.Clamp01(value);
+                if (Mathf.Abs(_save.Data.splashVolume - v) < 0.0005f && _save.Data.audioPrefsVersion >= 1)
+                    return;
+                _save.Data.splashVolume = v;
+                _save.Data.audioPrefsVersion = 1;
+                _save.Save();
+                OnVolumeChanged?.Invoke();
             }
         }
 
         public AudioService(SaveService save)
         {
             _save = save;
-            AudioListener.volume = Muted ? 0f : 1f;
+            EnsureAudioDefaults();
         }
 
         public void Bind(AudioSource sfx, AudioSource music, MonoBehaviour host)
@@ -44,6 +95,7 @@ namespace TapTheFrog.Services
             _sfx = sfx;
             _music = music;
             _host = host;
+            ApplyMusicOutput();
         }
 
         /// <summary>Start looping hub BGM once; keeps playing across screens.</summary>
@@ -54,10 +106,18 @@ namespace TapTheFrog.Services
 
             _musicRequested = true;
             if (_music.isPlaying)
+            {
+                ApplyMusicOutput();
                 return;
+            }
 
             _host.StartCoroutine(LoadAndLoopMusic());
             PrefetchWaterSplash();
+        }
+
+        public void ToggleMusicMute()
+        {
+            MusicMuted = !MusicMuted;
         }
 
         /// <summary>Warm splash clip so first water fall is not silent.</summary>
@@ -71,14 +131,14 @@ namespace TapTheFrog.Services
 
         public void PlayClick()
         {
-            if (Muted || _sfx == null)
+            if (_sfx == null)
                 return;
             _sfx.PlayOneShot(CreateBlip(880f, 0.05f));
         }
 
         public void PlaySuccess()
         {
-            if (Muted || _sfx == null)
+            if (_sfx == null)
                 return;
             _sfx.PlayOneShot(CreateBlip(660f, 0.12f));
         }
@@ -89,7 +149,7 @@ namespace TapTheFrog.Services
             const float fallbackDuration = 1.15f;
             if (_clipCache.TryGetValue(WaterSplashFile, out var clip) && clip != null)
             {
-                if (!Muted && _sfx != null)
+                if (_sfx != null)
                     _sfx.PlayOneShot(clip, SplashVolume);
                 return Mathf.Max(0.35f, clip.length);
             }
@@ -110,6 +170,30 @@ namespace TapTheFrog.Services
             }
         }
 
+        void EnsureAudioDefaults()
+        {
+            if (_save.Data.audioPrefsVersion >= 1)
+            {
+                _save.Data.musicVolume = Mathf.Clamp01(_save.Data.musicVolume);
+                _save.Data.splashVolume = Mathf.Clamp01(_save.Data.splashVolume);
+                return;
+            }
+
+            // Older saves had no volume fields (JsonUtility → 0). Apply defaults once.
+            _save.Data.musicVolume = DefaultMusicVolume;
+            _save.Data.splashVolume = DefaultSplashVolume;
+            _save.Data.audioPrefsVersion = 1;
+            _save.Save();
+        }
+
+        void ApplyMusicOutput()
+        {
+            if (_music == null)
+                return;
+            _music.mute = _sessionMusicMuted;
+            _music.volume = _sessionMusicMuted ? 0f : MusicVolume;
+        }
+
         IEnumerator PlaySplashWhenReady()
         {
             var guard = 0f;
@@ -117,7 +201,7 @@ namespace TapTheFrog.Services
             {
                 if (_clipCache.TryGetValue(WaterSplashFile, out var clip) && clip != null)
                 {
-                    if (!Muted && _sfx != null)
+                    if (_sfx != null)
                         _sfx.PlayOneShot(clip, SplashVolume);
                     yield break;
                 }
@@ -135,8 +219,8 @@ namespace TapTheFrog.Services
 
             _music.clip = clip;
             _music.loop = true;
-            _music.volume = MusicVolume;
             _music.playOnAwake = false;
+            ApplyMusicOutput();
             _music.Play();
         }
 

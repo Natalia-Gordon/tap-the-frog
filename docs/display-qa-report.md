@@ -44,3 +44,17 @@ $env:TAPTHEFROG_VERSION_NAME = "1.0.2"
 $env:TAPTHEFROG_VERSION_CODE = "3"   # must be higher than last Play upload
 .\scripts\publish-google-play.ps1
 ```
+
+---
+
+## Audio / Settings QA (2026-11-16)
+
+| # | Check | Expected |
+|---|--------|----------|
+| 1 | Hub / Carousel / Jump show speaker icon beside Settings | Icons present; tap toggles mute icon state |
+| 2 | Mute music via icon | BGM silent; click / splash SFX still play |
+| 3 | Unmute via icon | BGM resumes at saved Music volume |
+| 4 | Settings → Music slider | Live volume change; value persists after app restart |
+| 5 | Settings → Splash slider | Affects water splash loudness; persists after restart |
+| 6 | Mute then quit / relaunch | Music plays again (mute is session-only); volumes unchanged |
+| 7 | Jump pause → Mute Music | Same session mute as the speaker icon |

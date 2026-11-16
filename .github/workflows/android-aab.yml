@@ -211,16 +211,26 @@ jobs:
           set -euo pipefail
           NAME="${{ steps.version.outputs.name }}"
           mkdir -p store/whatsnew
-          cat > store/whatsnew/whatsnew-en-US <<EOF
+          # Prefer committed release notes; only write a fallback if missing.
+          if [ ! -s store/whatsnew/whatsnew-en-US ]; then
+            cat > store/whatsnew/whatsnew-en-US <<EOF
           Tap the Frog ${NAME}
           - Jump lily pads, beat the timer, collect stars
+          - Music mute icon + volume sliders in Settings
           - Automated CI build ${{ github.run_number }}
           EOF
-          cat > store/whatsnew/whatsnew-he <<EOF
+          fi
+          if [ ! -s store/whatsnew/whatsnew-he ]; then
+            cat > store/whatsnew/whatsnew-he <<EOF
           קפיצת הצפרדע ${NAME}
           - קפיצה בין עלי נימפאה, תחרות נגד השעון ואיסוף כוכבים
+          - אייקון השתקת מוזיקה ומחווני עוצמה בהגדרות
           - בנייה אוטומטית מ-CI ${{ github.run_number }}
           EOF
+          fi
+          echo "Using release notes:"
+          echo "--- en-US ---"; cat store/whatsnew/whatsnew-en-US
+          echo "--- he ---"; cat store/whatsnew/whatsnew-he
           if [ -n "${PLAY_JSON}" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else

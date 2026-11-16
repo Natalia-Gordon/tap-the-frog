@@ -108,6 +108,10 @@ namespace TapTheFrog.UI
             var close = UiFactory.HudCloseBadge(parent, "Close", UiFactory.CarouselCloseBlue);
             close.onClick.AddListener(() => GameFlow.Instance.ShowHub());
             UiKeyboard.WireSubmit(close);
+
+            // Music mute + Settings — bottom right (same chrome as hub)
+            SettingsChrome.PlaceBottomRight(parent, settingsFace: UiFactory.KidsButtonAlt,
+                muteFace: UiFactory.KidsButton);
         }
 
         void BuildTrack(Transform parent)
@@ -631,7 +635,7 @@ namespace TapTheFrog.UI
                 if (selected != null)
                 {
                     var n = selected.name;
-                    if (n == "Close" || n == "Prev" || n == "Next")
+                    if (n == "Close" || n == "Prev" || n == "Next" || n == "Settings" || n == "MusicMute")
                         return;
                 }
 

@@ -12,8 +12,8 @@ namespace TapTheFrog.UI
         Image _rankFill;
         Text _trophyBadge;
         Button _frogButton;
-        GameObject _settingsRoot;
         GameObject _achievementsRoot;
+        SettingsOverlayHost _settingsHost;
 
         void Start()
         {
@@ -123,7 +123,7 @@ namespace TapTheFrog.UI
             frogBtn.onClick.AddListener(OnFrogClick);
             _frogButton = frogBtn;
             UiKeyboard.WireSubmit(frogBtn, activateWhenUnfocused: true,
-                canSubmit: () => _settingsRoot == null && _achievementsRoot == null);
+                canSubmit: () => !SettingsOpen && _achievementsRoot == null);
             Invoke(nameof(FocusFrog), 0.1f);
         }
 
@@ -138,12 +138,13 @@ namespace TapTheFrog.UI
             GameFlow.Instance.ShowCarousel();
         }
 
+        bool SettingsOpen => _settingsHost != null && _settingsHost.IsOpen;
+
         void BuildBottomBar(Transform parent)
         {
-            // Settings — bottom right (lime kids button, not brown)
-            var settings = UiFactory.GlossyIconButton(parent, "Settings", new Vector2(1, 0), new Vector2(-36, 36),
-                new Vector2(118, 118), UiFactory.GearIconSprite, Color.white, UiFactory.KidsButtonAlt);
-            settings.onClick.AddListener(() => ShowSettings(parent));
+            // Music mute + Settings — bottom right
+            SettingsChrome.PlaceBottomRight(parent);
+            _settingsHost = parent.GetComponent<SettingsOverlayHost>();
 
             // Rank — bottom center
             var rankRoot = UiFactory.Box(parent, "RankRoot", new Vector2(0, -390), new Vector2(640, 120),
@@ -259,43 +260,5 @@ namespace TapTheFrog.UI
             UiKeyboard.FocusSelectable(close);
         }
 
-        void ShowSettings(Transform parent)
-        {
-            if (_settingsRoot != null)
-            {
-                Destroy(_settingsRoot);
-                _settingsRoot = null;
-                return;
-            }
-
-            _settingsRoot = new GameObject("Settings");
-            _settingsRoot.transform.SetParent(parent, false);
-            var overlay = UiFactory.Panel(_settingsRoot.transform, "Dim", new Color(0, 0, 0, 0.5f));
-            var modal = UiFactory.Box(overlay, "Modal", Vector2.zero, new Vector2(560, 360),
-                UiFactory.ChipBrown, true);
-            UiFactory.Text(UiFactory.Box(modal, "Title", new Vector2(0, 120), new Vector2(400, 60), Color.clear),
-                "TitleText", "Settings", 44, Color.white);
-
-            var muteLabel = GameServices.Instance.Audio.Muted ? "Unmute" : "Mute";
-            var mute = UiFactory.Button(modal, "Mute", new Vector2(0, 20), new Vector2(280, 80),
-                UiFactory.SkyBlue, muteLabel, 34);
-            mute.onClick.AddListener(() =>
-            {
-                GameServices.Instance.Audio.Muted = !GameServices.Instance.Audio.Muted;
-                mute.GetComponentInChildren<Text>().text =
-                    GameServices.Instance.Audio.Muted ? "Unmute" : "Mute";
-            });
-
-            var close = UiFactory.Button(modal, "Close", new Vector2(0, -100), new Vector2(220, 70),
-                UiFactory.CloseBlue, "Close", 32);
-            close.onClick.AddListener(() =>
-            {
-                Destroy(_settingsRoot);
-                _settingsRoot = null;
-            });
-            UiKeyboard.WireSubmit(mute);
-            UiKeyboard.WireSubmit(close, activateWhenUnfocused: true);
-            UiKeyboard.FocusSelectable(mute);
-        }
     }
 }

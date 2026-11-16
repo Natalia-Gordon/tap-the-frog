@@ -1,7 +1,8 @@
-First internal testing build!
+Tap the Frog — audio & settings update
 
-• Jump across lily pads
-• Beat the timer and collect stars
-• Progressive difficulty ranks
+• Mute / unmute background music from the speaker icon (next to Settings) on Hub, Carousel, and Jump
+• Settings: Music and Splash volume sliders (saved for next launch)
+• Mute is session-only — volumes stay saved; mute resets when you reopen the app
+• Jump pause menu also includes mute music
 
-Send feedback if anything feels stuck or unclear 🐸
+Thanks for testing — send feedback if anything feels stuck 🐸

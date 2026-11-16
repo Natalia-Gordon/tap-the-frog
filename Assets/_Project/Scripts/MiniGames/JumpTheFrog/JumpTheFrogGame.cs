@@ -511,6 +511,26 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
                 _starSlots[i] = img;
             }
 
+            // Mute + Settings sit left of Help / Pause (top-right cluster).
+            var topY = -(16 + safe.w);
+            SettingsChrome.PlaceCompactCluster(parent, new Vector2(1, 1),
+                new Vector2(-(172 + sides.y), topY), 64f,
+                settingsFace: UiFactory.Charcoal, muteFace: UiFactory.SkyBlue);
+            var settingsHost = parent.GetComponent<SettingsOverlayHost>();
+            if (settingsHost != null)
+            {
+                settingsHost.OnOpened = () =>
+                {
+                    if (!_finished)
+                        PauseGame(true);
+                };
+                settingsHost.OnClosed = () =>
+                {
+                    if (_pauseRoot == null && _rulesRoot == null && !_finished)
+                        PauseGame(false);
+                };
+            }
+
             var help = UiFactory.Button(parent, "Help", Vector2.zero, new Vector2(64, 64),
                 UiFactory.Charcoal, "?", 34);
             UiFactory.AnchorCorner(help.GetComponent<RectTransform>(), new Vector2(1, 1),
@@ -804,18 +824,31 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             _pauseRoot = new GameObject("Pause");
             _pauseRoot.transform.SetParent(_canvas.transform, false);
             var dim = UiFactory.Panel(_pauseRoot.transform, "Dim", new Color(0, 0, 0, 0.55f));
-            var modal = UiFactory.Box(dim, "Modal", Vector2.zero, new Vector2(520, 340),
+            var modal = UiFactory.Box(dim, "Modal", Vector2.zero, new Vector2(520, 400),
                 UiFactory.Charcoal);
-            UiFactory.Text(UiFactory.Box(modal, "T", new Vector2(0, 100), new Vector2(400, 60), Color.clear),
+            UiFactory.Text(UiFactory.Box(modal, "T", new Vector2(0, 120), new Vector2(400, 60), Color.clear),
                 "Paused", "Paused", 48, UiFactory.Cream);
 
-            var resume = UiFactory.Button(modal, "Resume", new Vector2(0, 10), new Vector2(240, 70),
+            var audio = GameServices.Instance.Audio;
+            var muteLabel = audio.MusicMuted ? "Unmute Music" : "Mute Music";
+            var mute = UiFactory.Button(modal, "MuteMusic", new Vector2(0, 40), new Vector2(280, 64),
+                UiFactory.SkyBlue, muteLabel, 28);
+            mute.onClick.AddListener(() =>
+            {
+                audio.PlayClick();
+                audio.ToggleMusicMute();
+                mute.GetComponentInChildren<Text>().text =
+                    audio.MusicMuted ? "Unmute Music" : "Mute Music";
+            });
+
+            var resume = UiFactory.Button(modal, "Resume", new Vector2(0, -40), new Vector2(240, 70),
                 UiFactory.SkyBlue, "Resume", 32);
             resume.onClick.AddListener(() => ShowPauseMenu(false));
 
-            var quit = UiFactory.Button(modal, "Quit", new Vector2(0, -100), new Vector2(240, 70),
+            var quit = UiFactory.Button(modal, "Quit", new Vector2(0, -130), new Vector2(240, 70),
                 UiFactory.Salmon, "Quit", 32);
             quit.onClick.AddListener(() => GameFlow.Instance.ShowCarousel());
+            UiKeyboard.WireSubmit(mute);
             UiKeyboard.WireSubmit(resume, activateWhenUnfocused: true);
             UiKeyboard.WireSubmit(quit);
             UiKeyboard.FocusSelectable(resume);

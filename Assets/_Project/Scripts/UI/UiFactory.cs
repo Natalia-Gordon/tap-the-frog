@@ -31,6 +31,8 @@ namespace TapTheFrog.UI
         static Sprite _hintArrow;
         static Sprite _trophyIcon;
         static Sprite _gearIcon;
+        static Sprite _speakerIcon;
+        static Sprite _speakerMutedIcon;
         static Sprite _frogSprite;
         static Sprite _frogSideSprite;
         static Sprite _frogHappySprite;
@@ -196,6 +198,8 @@ namespace TapTheFrog.UI
         public static Sprite HintArrowSprite => _hintArrow ??= MakeHintArrow();
         public static Sprite TrophyIconSprite => _trophyIcon ??= MakeTrophyIcon();
         public static Sprite GearIconSprite => _gearIcon ??= MakeGearIcon();
+        public static Sprite SpeakerIconSprite => _speakerIcon ??= MakeSpeakerIcon(muted: false);
+        public static Sprite SpeakerMutedIconSprite => _speakerMutedIcon ??= MakeSpeakerIcon(muted: true);
         public static Sprite JumpOneButtonSprite =>
             _jumpOneButtonSprite ??= LoadArtSprite("button_jump_one", "button_jump_one.png");
         public static Sprite JumpDoubleButtonSprite =>
@@ -2451,6 +2455,72 @@ namespace TapTheFrog.UI
             tex.Apply();
             tex.filterMode = FilterMode.Bilinear;
             return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        static Sprite MakeSpeakerIcon(bool muted)
+        {
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Clear(tex);
+            var col = Color.white;
+
+            // Body (rounded square)
+            for (var y = 22; y <= 42; y++)
+            for (var x = 10; x <= 24; x++)
+                tex.SetPixel(x, y, col);
+
+            // Cone
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                if (x < 22 || x > 40)
+                    continue;
+                var t = (x - 22) / 18f;
+                var half = 8f + t * 16f;
+                if (Mathf.Abs(y - 32) <= half)
+                    tex.SetPixel(x, y, col);
+            }
+
+            if (muted)
+            {
+                // Slash
+                for (var i = -2; i <= 2; i++)
+                for (var t = 0; t < 52; t++)
+                {
+                    var x = 10 + t;
+                    var y = 12 + t + i;
+                    if (x >= 0 && x < size && y >= 0 && y < size)
+                        tex.SetPixel(x, y, col);
+                }
+            }
+            else
+            {
+                // Sound waves
+                DrawSpeakerArc(tex, 42, 32, 10, 14, col);
+                DrawSpeakerArc(tex, 42, 32, 16, 20, col);
+            }
+
+            tex.Apply();
+            tex.filterMode = FilterMode.Bilinear;
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        static void DrawSpeakerArc(Texture2D tex, float cx, float cy, float rMin, float rMax, Color col)
+        {
+            for (var y = 0; y < tex.height; y++)
+            for (var x = 0; x < tex.width; x++)
+            {
+                var dx = x - cx;
+                var dy = y - cy;
+                if (dx < 0f)
+                    continue;
+                var r = Mathf.Sqrt(dx * dx + dy * dy);
+                if (r < rMin || r > rMax)
+                    continue;
+                var ang = Mathf.Atan2(dy, dx);
+                if (ang > -0.9f && ang < 0.9f)
+                    tex.SetPixel(x, y, col);
+            }
         }
 
         static void Clear(Texture2D tex)
