@@ -193,7 +193,7 @@ namespace TapTheFrog.UI
             if (_clocksText != null)
                 _clocksText.text = "× " + s.Clocks.Clocks;
             if (_starsText != null)
-                _starsText.text = s.Progress.TotalStars + "/" + s.Progress.MaxStars;
+                UiFactory.SetText(_starsText, s.Progress.TotalStars + "/" + s.Progress.MaxStars);
             if (_rankText != null)
                 UiFactory.SetText(_rankText, s.Progress.RankTitle);
             if (_rankFill != null)

@@ -9,9 +9,9 @@ using UnityEngine.UI;
 namespace TapTheFrog.MiniGames.JumpTheFrog
 {
     /// <summary>
-    /// Jump the Frog: survive until the timer hits zero — random lily pads keep spawning ahead.
-    /// Jump 1/2 grid units; land on a pad = 1–2 points, empty water = −5 seconds.
-    /// Rush to collect stars before the timer hits zero (stars at 30/60/90/120/150).
+    /// Jump the Frog: survive 60 seconds on lily pads with 5 frog lives.
+    /// Jump 1/2 grid units; land on a pad = points; fall in water = lose a life.
+    /// Adaptive pad gaps escalate by rank + mid-run score (anti-repetition). Zero lives = GAME OVER.
     /// </summary>
     public class JumpTheFrogGame : MonoBehaviour, IMiniGame
     {
@@ -27,21 +27,11 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         const float WorldFollowX = -520f;
         const float RefScreenW = 1920f;
         const float RefScreenH = 1080f;
-        const float FallTimePenalty = 5f;
-        const float MaxStartSeconds = 59f;
+        const float RoundSeconds = 60f;
+        const int MaxLives = 5;
         const int InitialPadSegments = 10;
-        const int MinPadsAhead = 8;
         const int FirstStarScore = 30;
         const int StarScoreStep = 30;
-
-        static readonly int[] StarScoreThresholds =
-        {
-            FirstStarScore,
-            FirstStarScore + StarScoreStep,
-            FirstStarScore + StarScoreStep * 2,
-            FirstStarScore + StarScoreStep * 3,
-            FirstStarScore + StarScoreStep * 4
-        };
 
         sealed class FloatingCloud
         {
@@ -63,23 +53,27 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         readonly List<RectTransform> _padRects = new List<RectTransform>();
         readonly List<int> _padGrid = new List<int>();
         Text _timerText;
+        Text _rankText;
         Image[] _starSlots;
+        Image[] _lifeSlots;
+        Image _vuFill;
         GameObject _pauseRoot;
         GameObject _resultRoot;
         GameObject _rulesRoot;
         Sprite _padSprite;
+        PadSequenceGenerator _padSequence;
 
         int _padCursor;
         int _rank;
-        float _doubleChance;
+        int _lives;
         float _timeLeft;
         float _elapsed;
-        float _startTimeBudget;
         int _score;
         bool _running;
         bool _paused;
         bool _finished;
         bool _busy;
+        bool _diedFromLives;
 
         void Start()
         {
@@ -104,20 +98,14 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
 
         void BeginWithRules()
         {
-            _padCursor = 0;
-            _elapsed = 0f;
-            _timeLeft = _startTimeBudget;
-            _score = 0;
-            _running = false;
-            _paused = true;
-            _finished = false;
-            _busy = false;
+            ResetRoundState(paused: true);
             if (_frogImg != null)
                 _frogImg.sprite = UiFactory.FrogHappySprite() ?? UiFactory.FrogSprite();
             PlaceFrogInstant();
             SyncWorldFollow(true);
             EnsurePadsAhead();
             RefreshStarsHud();
+            RefreshLivesHud();
             RefreshTimerText();
 
             if (_rulesRoot != null)
@@ -148,14 +136,8 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
 
         public void StartGame()
         {
-            _padCursor = 0;
-            _elapsed = 0f;
-            _timeLeft = _startTimeBudget;
-            _score = 0;
+            ResetRoundState(paused: false);
             _running = true;
-            _paused = false;
-            _finished = false;
-            _busy = false;
             if (_frogImg != null)
                 _frogImg.sprite = UiFactory.FrogHappySprite() ?? UiFactory.FrogSprite();
             GameServices.Instance.Audio.PrefetchWaterSplash();
@@ -163,7 +145,38 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             SyncWorldFollow(true);
             EnsurePadsAhead();
             RefreshStarsHud();
+            RefreshLivesHud();
             RefreshTimerText();
+        }
+
+        void ResetRoundState(bool paused)
+        {
+            _padCursor = 0;
+            _elapsed = 0f;
+            _timeLeft = RoundSeconds;
+            _score = 0;
+            _lives = ResolveStartingLives();
+            _running = false;
+            _paused = paused;
+            _finished = false;
+            _busy = false;
+            _diedFromLives = false;
+            _padSequence?.SetScorePressure(0);
+            PersistLives();
+        }
+
+        static int ResolveStartingLives()
+        {
+            var progress = GameServices.Instance != null ? GameServices.Instance.Progress : null;
+            if (progress == null)
+                return MaxLives;
+            // New paid entry with 0 lives (after game-over) refills to full.
+            return progress.EnsureJumpLivesForNewRun();
+        }
+
+        void PersistLives()
+        {
+            GameServices.Instance?.Progress.SetJumpLives(_lives);
         }
 
         public void PauseGame(bool paused)
@@ -177,17 +190,24 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         {
             _running = false;
             _finished = true;
-            ShowResult(0, _elapsed);
+            _diedFromLives = true;
+            _lives = 0;
+            PersistLives();
+            ShowResult(0, _score, gameOver: true);
         }
 
         public void CompleteGame(float timeOrScore)
         {
             _running = false;
             _finished = true;
+            _diedFromLives = false;
             var stars = StarsForScore(Mathf.RoundToInt(timeOrScore));
+            _lives = MaxLives;
+            PersistLives();
             GameServices.Instance.Progress.ReportResult(GameId, stars, timeOrScore);
+            RefreshRankHud();
             GameServices.Instance.Audio.PlaySuccess();
-            ShowResult(stars, timeOrScore);
+            ShowResult(stars, timeOrScore, gameOver: false);
         }
 
         void Update()
@@ -223,41 +243,58 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
 
         void BuildDifficulty()
         {
-            var rankXp = GameServices.Instance != null ? GameServices.Instance.Progress.RankXp : 0;
-            _rank = Mathf.Clamp(rankXp / 10, 0, 9);
-            _doubleChance = Mathf.Clamp01(0.12f + _rank * 0.075f);
-            _startTimeBudget = Mathf.Clamp(MaxStartSeconds - _rank * 2f, 35f, MaxStartSeconds);
+            var progress = GameServices.Instance != null ? GameServices.Instance.Progress : null;
+            _rank = progress != null ? progress.RankIndex : 0;
+            _lives = ResolveStartingLives();
+            // Fresh generator every BuildDifficulty / Retry (new scene) so runs never clone.
+            _padSequence = new PadSequenceGenerator(_rank);
 
             _padGrid.Clear();
             _padGrid.Add(0);
             for (var i = 0; i < InitialPadSegments; i++)
-                AppendRandomPad();
-        }
+                AppendNextPad();
 
-        int PickNextJumpSize()
-        {
-            var jump = Random.value < _doubleChance ? 2 : 1;
-
-            if (_rank < 3 && jump == 2 && _padGrid.Count >= 3)
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Gap list between pads (1=single, 2=double) — should be single-led islands, not 2.2.2…
+            var gaps = new System.Text.StringBuilder(64);
+            for (var i = 1; i < _padGrid.Count; i++)
             {
-                var g1 = _padGrid[_padGrid.Count - 1] - _padGrid[_padGrid.Count - 2];
-                var g2 = _padGrid[_padGrid.Count - 2] - _padGrid[_padGrid.Count - 3];
-                if (g1 == 2 && g2 == 2)
-                    jump = 1;
+                if (i > 1) gaps.Append('.');
+                gaps.Append(_padGrid[i] - _padGrid[i - 1]);
             }
 
-            return jump;
+            Debug.Log($"[JumpPads] rank={_rank} openingGaps={gaps}");
+#endif
         }
 
-        void AppendRandomPad()
+        /// <summary>
+        /// Fewer pads visible at higher ranks so players read the next jump, not a long memorized rate.
+        /// </summary>
+        int PadsAheadTarget()
         {
-            var jump = PickNextJumpSize();
+            // Fewer committed pads when VU is high so the live conductor can adapt sooner.
+            var vu = _padSequence != null ? _padSequence.Vu : 0.3f;
+            var baseAhead = _rank <= 3 ? 8 : _rank <= 6 ? 7 : 6;
+            if (vu > 0.7f)
+                return Mathf.Max(5, baseAhead - 2);
+            if (vu > 0.45f)
+                return Mathf.Max(5, baseAhead - 1);
+            return baseAhead;
+        }
+
+        void AppendNextPad()
+        {
+            if (_padSequence == null)
+                _padSequence = new PadSequenceGenerator(_rank);
+            _padSequence.SetScorePressure(_score);
+            var jump = _padSequence.NextGap();
             _padGrid.Add(_padGrid[_padGrid.Count - 1] + jump);
         }
 
         void EnsurePadsAhead()
         {
-            while (_padGrid.Count - 1 - _padCursor < MinPadsAhead)
+            var ahead = PadsAheadTarget();
+            while (_padGrid.Count - 1 - _padCursor < ahead)
                 SpawnPadSegment();
             BringFrogToFront();
         }
@@ -270,7 +307,7 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
 
         void SpawnPadSegment()
         {
-            AppendRandomPad();
+            AppendNextPad();
             CreatePadVisual(_padGrid.Count - 1);
             ExpandWorldIfNeeded();
         }
@@ -311,17 +348,56 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         {
             _running = false;
             _finished = true;
+            _diedFromLives = false;
             var stars = StarsForScore(_score);
+            // Survived the minute — refill lives for the next visit.
+            _lives = MaxLives;
+            PersistLives();
             GameServices.Instance.Progress.ReportResult(GameId, stars, _score);
+            RefreshRankHud();
             GameServices.Instance.Audio.PlaySuccess();
-            ShowResult(stars, _score);
+            ShowResult(stars, _score, gameOver: false);
         }
 
-        static int StarsForScore(int score)
+        void FinishByLives()
         {
-            for (var i = StarScoreThresholds.Length - 1; i >= 0; i--)
+            _running = false;
+            _finished = true;
+            _diedFromLives = true;
+            _lives = 0;
+            PersistLives();
+            GameServices.Instance.Progress.ReportResult(GameId, 0, _score);
+            RefreshRankHud();
+            ShowResult(0, _score, gameOver: true);
+        }
+
+        void RefreshRankHud()
+        {
+            if (_rankText == null || GameServices.Instance == null)
+                return;
+            var progress = GameServices.Instance.Progress;
+            var runStars = StarsForScore(_score);
+            // Mid-run: project rank from this run's stars so 5★ visibly levels up.
+            if (!_finished)
             {
-                if (score >= StarScoreThresholds[i])
+                _rank = progress.PreviewRankIndex(runStars);
+                UiFactory.SetText(_rankText, progress.PreviewRankTitle(runStars));
+            }
+            else
+            {
+                _rank = progress.RankIndex;
+                UiFactory.SetText(_rankText, progress.RankTitle);
+            }
+        }
+
+        int StarsForScore(int score)
+        {
+            // Higher ranks need more successful jumps per star.
+            var first = FirstStarScore + _rank * 14;
+            var step = StarScoreStep + _rank * 8;
+            for (var i = 4; i >= 0; i--)
+            {
+                if (score >= first + step * i)
                     return i + 1;
             }
 
@@ -493,7 +569,7 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         {
             var safe = UiFactory.GetSafeAreaPadding(_canvas);
             var sides = UiFactory.GetMirroredHorizontalSafe(_canvas);
-            UiFactory.HudClocksChip(parent, "TimerHud", UiFactory.ChipBrown, out _timerText, "59",
+            UiFactory.HudClocksChip(parent, "TimerHud", UiFactory.ChipBrown, out _timerText, "60",
                 sides.x, safe.w);
 
             var starsRow = UiFactory.Empty(parent, "StarsHud", Vector2.zero, new Vector2(260, 48));
@@ -509,6 +585,52 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
                 img.preserveAspect = true;
                 img.raycastTarget = false;
                 _starSlots[i] = img;
+            }
+
+            // Rank + rank name — top center.
+            var rankTitle = GameServices.Instance != null
+                ? GameServices.Instance.Progress.RankTitle
+                : "Rank 0: Tadpole";
+            var rankLabel = UiFactory.Empty(parent, "RankHud", Vector2.zero, new Vector2(520, 44));
+            UiFactory.AnchorCorner(rankLabel, new Vector2(0.5f, 1f),
+                new Vector2(0f, -(18 + safe.w)), new Vector2(520, 44));
+            _rankText = UiFactory.Text(rankLabel, "RankText", rankTitle, 28, UiFactory.RankGold,
+                TextAnchor.MiddleCenter, true);
+
+            // Live Jump VU — thin challenge meter under rank (kids-readable intensity).
+            var vuTrack = UiFactory.Box(parent, "VuTrack", Vector2.zero, new Vector2(280, 14),
+                UiFactory.ChipBrownDark, true);
+            UiFactory.AnchorCorner(vuTrack, new Vector2(0.5f, 1f),
+                new Vector2(0f, -(66 + safe.w)), new Vector2(280, 14));
+            var vuFillGo = new GameObject("VuFill", typeof(RectTransform));
+            vuFillGo.transform.SetParent(vuTrack, false);
+            var vuRt = vuFillGo.GetComponent<RectTransform>();
+            vuRt.anchorMin = new Vector2(0f, 0f);
+            vuRt.anchorMax = new Vector2(0.2f, 1f);
+            vuRt.offsetMin = new Vector2(2f, 2f);
+            vuRt.offsetMax = new Vector2(-2f, -2f);
+            _vuFill = vuFillGo.AddComponent<Image>();
+            _vuFill.sprite = UiFactory.RoundedSprite;
+            _vuFill.type = Image.Type.Sliced;
+            _vuFill.color = UiFactory.RankFill;
+            RefreshVuMeter();
+
+            // Frog lives under stars (top-left cluster).
+            var livesRow = UiFactory.Empty(parent, "LivesHud", Vector2.zero, new Vector2(280, 48));
+            UiFactory.AnchorCorner(livesRow, new Vector2(0, 1),
+                new Vector2(28 + sides.x, -(152 + safe.w)), new Vector2(280, 48));
+            _lifeSlots = new Image[MaxLives];
+            var frogLife = UiFactory.FrogHappySprite() ?? UiFactory.FrogSprite();
+            for (var i = 0; i < MaxLives; i++)
+            {
+                var life = UiFactory.Empty(livesRow, $"Life{i}", new Vector2(i * 52 - 104, 0),
+                    new Vector2(46, 46));
+                var img = life.gameObject.AddComponent<Image>();
+                img.sprite = frogLife;
+                img.color = Color.white;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+                _lifeSlots[i] = img;
             }
 
             // Mute + Settings sit left of Help / Pause (top-right cluster).
@@ -587,8 +709,11 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
 
             _padCursor = targetPad;
             _score += steps;
+            _padSequence?.SetScorePressure(_score);
+            _padSequence?.ReportSuccess(steps);
             RefreshTimerText();
             RefreshStarsHud();
+            RefreshVuMeter();
 
             var target = PadWorldPos(_padCursor);
             // Longer jumps run a bit faster so double-jump doesn't feel sluggish.
@@ -606,6 +731,8 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             _busy = true;
             GameServices.Instance.Audio.PlayClick();
             GameServices.Instance.Audio.PrefetchWaterSplash();
+            _padSequence?.ReportFail(attemptedSteps);
+            RefreshVuMeter();
 
             // Dramatic leap toward empty water, then drown timed to the splash SFX.
             var from = _frog.anchoredPosition;
@@ -675,9 +802,16 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
 
             yield return new WaitForSeconds(0.12f);
 
-            _timeLeft = Mathf.Max(0f, _timeLeft - FallTimePenalty);
-            RefreshTimerText();
-            RefreshStarsHud();
+            _lives = Mathf.Max(0, _lives - 1);
+            PersistLives();
+            RefreshLivesHud();
+
+            if (_lives <= 0)
+            {
+                _busy = false;
+                FinishByLives();
+                yield break;
+            }
 
             // Respawn on current pad
             var home = PadWorldPos(_padCursor);
@@ -766,6 +900,7 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         void RefreshStarsHud()
         {
             var stars = StarsForScore(_score);
+            RefreshRankHud();
 
             for (var i = 0; i < 5; i++)
             {
@@ -773,6 +908,34 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
                     continue;
                 _starSlots[i].sprite = i < stars ? UiFactory.StarFilledSprite : UiFactory.StarEmptySprite;
                 _starSlots[i].color = Color.white;
+            }
+        }
+
+        void RefreshVuMeter()
+        {
+            if (_vuFill == null || _padSequence == null)
+                return;
+            var vu = Mathf.Clamp01(_padSequence.Vu);
+            var rt = _vuFill.rectTransform;
+            rt.anchorMax = new Vector2(Mathf.Max(0.06f, vu), 1f);
+            // Cool → hot as challenge rises.
+            _vuFill.color = Color.Lerp(UiFactory.SkyBlue, UiFactory.Salmon, vu);
+        }
+
+        void RefreshLivesHud()
+        {
+            if (_lifeSlots == null)
+                return;
+
+            for (var i = 0; i < _lifeSlots.Length; i++)
+            {
+                if (_lifeSlots[i] == null)
+                    continue;
+                // Left-to-right: filled for remaining lives, faded for lost lives.
+                var alive = i < _lives;
+                _lifeSlots[i].color = alive
+                    ? Color.white
+                    : new Color(1f, 1f, 1f, 0.22f);
             }
         }
 
@@ -854,7 +1017,7 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             UiKeyboard.FocusSelectable(resume);
         }
 
-        void ShowResult(int stars, float scoreOrTime)
+        void ShowResult(int stars, float scoreOrTime, bool gameOver)
         {
             if (_resultRoot != null)
                 Destroy(_resultRoot);
@@ -865,7 +1028,13 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             var modal = UiFactory.Box(dim, "Modal", Vector2.zero, new Vector2(640, 420),
                 UiFactory.Cream);
 
-            var title = stars > 0 ? "Great jump!" : "Time's up!";
+            string title;
+            if (gameOver || _diedFromLives)
+                title = "GAME OVER";
+            else if (stars > 0)
+                title = "Great jump!";
+            else
+                title = "Time's up!";
             UiFactory.Text(UiFactory.Box(modal, "Title", new Vector2(0, 140), new Vector2(500, 60), Color.clear),
                 "TitleText", title, 44, UiFactory.Salmon);
             UiFactory.Text(UiFactory.Box(modal, "Score", new Vector2(0, 70), new Vector2(420, 40), Color.clear),

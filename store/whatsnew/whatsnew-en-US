@@ -1,8 +1,7 @@
-Tap the Frog — audio & settings update
+Tap the Frog — smarter lily pads + audio
 
-• Mute / unmute background music from the speaker icon (next to Settings) on Hub, Carousel, and Jump
-• Settings: Music and Splash volume sliders (saved for next launch)
-• Mute is session-only — volumes stay saved; mute resets when you reopen the app
-• Jump pause menu also includes mute music
+• Jump pads no longer loop the same 1/2 pattern — adaptive gaps by rank & score
+• Harder ranks = more double jumps, fewer easy repeats, anti-autopilot breaks
+• Mute / unmute music icon + Settings volume sliders (volumes saved; mute is session-only)
 
 Thanks for testing — send feedback if anything feels stuck 🐸

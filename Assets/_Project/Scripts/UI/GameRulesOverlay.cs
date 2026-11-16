@@ -294,13 +294,14 @@ namespace TapTheFrog.UI
         static IEnumerable<RuleLine> BuildRuleLineEntries()
         {
             yield return Line(VisualRtl("עזרו לצפרדע לקפוץ על עלי הנופר!"), UiFactory.CartoonGreen, IntroFontSize);
-            yield return Line(VisualRtl("יש לכם 55 שניות — מהרו לקפוץ ואספו כמה שיותר כוכבים!"),
+            yield return Line(VisualRtl("יש לכם 60 שניות ו־5 חיים — אספו כמה שיותר כוכבים!"),
                 UiFactory.CartoonGold, IntroFontSize);
             yield return SplitLine("כוכבים:", "150 / 120 / 90 / 60 / 30", UiFactory.CartoonGold, LineFontSize);
             yield return Gap();
             yield return Line(VisualRtl("קפיצה אחת = נקודה אחת"), UiFactory.CartoonGreen, LineFontSize);
             yield return Line(VisualRtl("קפיצה כפולה = שתי נקודות"), UiFactory.CartoonGreen, LineFontSize);
-            yield return Line(VisualRtl("נפילה למיים מורידה 5 שניות"), UiFactory.CartoonPink, LineFontSize);
+            yield return Line(VisualRtl("נפילה למים = חיים אחד פחות"), UiFactory.CartoonPink, LineFontSize);
+            yield return Line(VisualRtl("בלי חיים לפני סוף הזמן = GAME OVER"), UiFactory.CartoonPink, LineFontSize);
             yield return Gap();
 
             // Same jump-button thumbnails on desktop and mobile (replaces Shift / side-button text).
@@ -331,14 +332,89 @@ namespace TapTheFrog.UI
 
         static RuleLine Gap() => new RuleLine { IsGap = true };
 
+        /// <summary>
+        /// Visual RTL for Unity UI Text (LTR mesh): reverse Hebrew runs, but keep
+        /// numbers / Latin phrases intact so "60" and "GAME OVER" are not mirrored.
+        /// </summary>
         public static string VisualRtl(string text)
         {
             if (string.IsNullOrEmpty(text))
                 return text;
 
-            var chars = text.ToCharArray();
-            Array.Reverse(chars);
+            var runs = new List<(bool ltr, string value)>();
+            var i = 0;
+            while (i < text.Length)
+            {
+                if (IsStrongLtr(text[i]))
+                {
+                    var start = i++;
+                    while (i < text.Length)
+                    {
+                        if (IsStrongLtr(text[i]))
+                        {
+                            i++;
+                            continue;
+                        }
+
+                        // Keep "GAME OVER", "150 / 60", etc. as one LTR run.
+                        if (IsWeakLtr(text[i]) && HasStrongLtrAhead(text, i + 1))
+                        {
+                            i++;
+                            continue;
+                        }
+
+                        break;
+                    }
+
+                    runs.Add((true, text.Substring(start, i - start)));
+                }
+                else
+                {
+                    var start = i++;
+                    while (i < text.Length && !IsStrongLtr(text[i]))
+                        i++;
+                    runs.Add((false, text.Substring(start, i - start)));
+                }
+            }
+
+            var chars = new char[text.Length];
+            var w = 0;
+            for (var r = runs.Count - 1; r >= 0; r--)
+            {
+                var run = runs[r].value;
+                if (runs[r].ltr)
+                {
+                    for (var c = 0; c < run.Length; c++)
+                        chars[w++] = run[c];
+                }
+                else
+                {
+                    for (var c = run.Length - 1; c >= 0; c--)
+                        chars[w++] = run[c];
+                }
+            }
+
             return new string(chars);
+        }
+
+        static bool IsStrongLtr(char c) =>
+            (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+
+        static bool IsWeakLtr(char c) =>
+            c == ' ' || c == '/' || c == ':' || c == '.' || c == ',' || c == '-' ||
+            c == '+' || c == '%' || c == '\'';
+
+        static bool HasStrongLtrAhead(string text, int index)
+        {
+            for (var i = index; i < text.Length; i++)
+            {
+                if (IsStrongLtr(text[i]))
+                    return true;
+                if (!IsWeakLtr(text[i]))
+                    return false;
+            }
+
+            return false;
         }
 
         static Button BuildContinueButton(

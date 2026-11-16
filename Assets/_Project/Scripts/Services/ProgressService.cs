@@ -7,6 +7,8 @@ namespace TapTheFrog.Services
 {
     public class ProgressService
     {
+        public const int MaxJumpLives = 5;
+
         static readonly string[] RankTitles =
         {
             "Tadpole", "Scout", "Cadet", "Sergeant", "Lieutenant",
@@ -19,29 +21,58 @@ namespace TapTheFrog.Services
         public int TotalStars => _save.Data.totalStars;
         public int MaxStars => _save.Data.maxStarsAvailable;
         public int RankXp => _save.Data.rankXp;
+        public int JumpLives => Mathf.Clamp(_save.Data.jumpLives, 0, MaxJumpLives);
 
         public ProgressService(SaveService save)
         {
             _save = save;
+            MigrateProgressIfNeeded();
             RecalculateTotalStars();
+            if (_save.Data.jumpLives < 0 || _save.Data.jumpLives > MaxJumpLives)
+            {
+                _save.Data.jumpLives = MaxJumpLives;
+                _save.Save();
+            }
         }
+
+        /// <summary>XP needed to climb one rank (5★ clear ⇒ Rank 1).</summary>
+        public const int XpPerRank = 5;
 
         public string RankTitle
         {
             get
             {
-                var index = Mathf.Clamp(_save.Data.rankXp / 10, 0, RankTitles.Length - 1);
+                var index = RankIndex;
                 return $"Rank {index}: {RankTitles[index]}";
             }
         }
+
+        public int RankIndex => Mathf.Clamp(_save.Data.rankXp / XpPerRank, 0, RankTitles.Length - 1);
 
         public float RankFill
         {
             get
             {
-                var into = _save.Data.rankXp % 10;
-                return into / 10f;
+                var into = _save.Data.rankXp % XpPerRank;
+                return into / (float)XpPerRank;
             }
+        }
+
+        /// <summary>Stars into the current rank (0 after a rank-up, fills toward the next rank).</summary>
+        public int RankStarsIntoCurrent => Mathf.Clamp(_save.Data.rankXp % XpPerRank, 0, XpPerRank);
+
+        /// <summary>Rank title as if <paramref name="bonusXp"/> were already added (mid-run preview).</summary>
+        public string PreviewRankTitle(int bonusXp)
+        {
+            var xp = Mathf.Max(0, _save.Data.rankXp + Mathf.Max(0, bonusXp));
+            var index = Mathf.Clamp(xp / XpPerRank, 0, RankTitles.Length - 1);
+            return $"Rank {index}: {RankTitles[index]}";
+        }
+
+        public int PreviewRankIndex(int bonusXp)
+        {
+            var xp = Mathf.Max(0, _save.Data.rankXp + Mathf.Max(0, bonusXp));
+            return Mathf.Clamp(xp / XpPerRank, 0, RankTitles.Length - 1);
         }
 
         public int GetStars(string gameId)
@@ -50,7 +81,29 @@ namespace TapTheFrog.Services
             return entry?.bestStars ?? 0;
         }
 
-        public void ReportResult(string gameId, int stars, float time)
+        /// <summary>Stars shown on the game card: last run, or best if no last run yet.</summary>
+        public int GetCardStars(string gameId)
+        {
+            var entry = Find(gameId);
+            if (entry == null)
+                return 0;
+            if (entry.lastStars >= 0)
+                return Mathf.Clamp(entry.lastStars, 0, 5);
+            return Mathf.Clamp(entry.bestStars, 0, 5);
+        }
+
+        public float GetBestScore(string gameId)
+        {
+            var entry = Find(gameId);
+            return entry != null && entry.bestTime > 0f ? entry.bestTime : 0f;
+        }
+
+        /// <summary>
+        /// Records a run. <paramref name="scoreOrTime"/> is score (higher is better).
+        /// Rank XP grows from stars earned this run (and best-star improvements),
+        /// so a 5★ clear advances from Rank 0 → Rank 1.
+        /// </summary>
+        public void ReportResult(string gameId, int stars, float scoreOrTime)
         {
             stars = Mathf.Clamp(stars, 0, 5);
             var entry = Find(gameId);
@@ -60,36 +113,67 @@ namespace TapTheFrog.Services
                 _save.Data.games.Add(entry);
             }
 
-            var improved = false;
+            var changed = false;
+            if (entry.lastStars != stars)
+            {
+                entry.lastStars = stars;
+                changed = true;
+            }
+
             if (stars > entry.bestStars)
             {
                 entry.bestStars = stars;
-                improved = true;
+                changed = true;
             }
 
-            if (time > 0 && (entry.bestTime < 0 || time < entry.bestTime))
+            if (scoreOrTime > 0f && (entry.bestTime < 0f || scoreOrTime > entry.bestTime))
             {
-                entry.bestTime = time;
-                improved = true;
+                entry.bestTime = scoreOrTime;
+                changed = true;
             }
 
-            if (improved)
+            // Rank progress: this run's stars count as XP (5★ ⇒ +5 XP ⇒ next rank).
+            if (stars > 0)
             {
-                RecalculateTotalStars();
                 _save.Data.rankXp += stars;
-                UnlockAchievement("first_star");
-                if (TotalStars >= 5)
-                    UnlockAchievement("five_stars");
-                if (TotalStars >= 8)
-                    UnlockAchievement("eight_stars");
-                _save.Save();
-                OnChanged?.Invoke();
+                changed = true;
             }
+
+            if (!changed)
+                return;
+
+            RecalculateTotalStars();
+            if (stars > 0)
+                UnlockAchievement("first_star");
+            if (TotalStars >= 5)
+                UnlockAchievement("five_stars");
+            if (TotalStars >= 8)
+                UnlockAchievement("eight_stars");
+            _save.Save();
+            OnChanged?.Invoke();
+        }
+
+        /// <summary>Set remaining Jump lives and persist (0–<see cref="MaxJumpLives"/>).</summary>
+        public void SetJumpLives(int lives)
+        {
+            lives = Mathf.Clamp(lives, 0, MaxJumpLives);
+            if (_save.Data.jumpLives == lives)
+                return;
+            _save.Data.jumpLives = lives;
+            _save.Save();
+            OnChanged?.Invoke();
+        }
+
+        /// <summary>Refill to full lives when starting a run that currently has none.</summary>
+        public int EnsureJumpLivesForNewRun()
+        {
+            if (_save.Data.jumpLives <= 0)
+                SetJumpLives(MaxJumpLives);
+            return JumpLives;
         }
 
         public int UnclaimedAchievementCount()
         {
-            // Badge shows pending / unlocked count for hub trophy button.
             return _save.Data.achievements.Count;
         }
 
@@ -105,6 +189,45 @@ namespace TapTheFrog.Services
             foreach (var id in _save.Data.achievements)
                 list.Add(titles.TryGetValue(id, out var title) ? title : id);
             return list;
+        }
+
+        void MigrateProgressIfNeeded()
+        {
+            if (_save.Data.progressSchemaVersion >= PlayerSave.CurrentProgressSchema)
+                return;
+
+            // Schema 2: Jump the Frog switched from short time-trial stars to 60s score stars.
+            // Old records (e.g. bestTime ≈ 2s with 5★) are not valid — clear them.
+            var jump = Find("jump_the_frog");
+            // Old builds awarded stars from race time (~seconds). Score mode needs ≥30 for 1★.
+            if (jump != null && jump.bestStars > 0 && jump.bestTime < 30f)
+                _save.Data.games.Remove(jump);
+
+            if (_save.Data.jumpLives <= 0 || _save.Data.jumpLives > MaxJumpLives)
+                _save.Data.jumpLives = MaxJumpLives;
+
+            RecalculateTotalStars();
+            RebuildRankXpFromStars();
+            PruneStarAchievements();
+            _save.Data.progressSchemaVersion = PlayerSave.CurrentProgressSchema;
+            _save.Save();
+            Debug.Log("Progress migrated to schema " + PlayerSave.CurrentProgressSchema +
+                      " (stars=" + TotalStars + ", rankXp=" + RankXp + ", lives=" + JumpLives + ")");
+        }
+
+        void RebuildRankXpFromStars()
+        {
+            _save.Data.rankXp = _save.Data.games.Sum(g => Mathf.Clamp(g.bestStars, 0, 5));
+        }
+
+        void PruneStarAchievements()
+        {
+            if (TotalStars < 8)
+                _save.Data.achievements.Remove("eight_stars");
+            if (TotalStars < 5)
+                _save.Data.achievements.Remove("five_stars");
+            if (TotalStars < 1)
+                _save.Data.achievements.Remove("first_star");
         }
 
         void UnlockAchievement(string id)

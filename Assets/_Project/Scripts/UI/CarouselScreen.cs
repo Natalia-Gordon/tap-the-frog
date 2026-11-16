@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TapTheFrog.Core;
 using TapTheFrog.Data;
+using TapTheFrog.Services;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -25,17 +26,26 @@ namespace TapTheFrog.UI
         const float StarSpacing = 52f;
         const float StarSize = 52f;
 
+        sealed class CardProgressUi
+        {
+            public string GameId;
+            public Image[] StarImages;
+            public Text LevelText;
+        }
+
         IReadOnlyList<MiniGameDef> _games;
         int _index = 1;
         RectTransform _track;
         Text _titleText;
         Text _starsHud;
+        Text _livesHud;
         Text _clocksHud;
         Image _prevArrow;
         Image _nextArrow;
         readonly List<Image> _dots = new List<Image>();
         readonly List<RectTransform> _cards = new List<RectTransform>();
         readonly List<CanvasGroup> _cardGroups = new List<CanvasGroup>();
+        readonly List<CardProgressUi> _cardProgress = new List<CardProgressUi>();
         bool _dragging;
         float _dragStartX;
         float _scrollStartOffset;
@@ -66,12 +76,24 @@ namespace TapTheFrog.UI
             BuildNavBar(canvas.transform);
             Refresh(true);
 
+            var progress = GameServices.Instance.Progress;
+            progress.OnChanged += OnProgressChanged;
+
             if (GameFlow.Instance.PendingNoClocksFlash)
             {
                 GameFlow.Instance.PendingNoClocksFlash = false;
                 FlashNoClocks();
             }
         }
+
+        void OnDestroy()
+        {
+            var services = GameServices.Instance;
+            if (services != null)
+                services.Progress.OnChanged -= OnProgressChanged;
+        }
+
+        void OnProgressChanged() => Refresh(false);
 
         void BuildSilhouettes(Transform parent)
         {
@@ -102,12 +124,28 @@ namespace TapTheFrog.UI
             titleRoot.gameObject.SetActive(false);
             _titleText = null;
 
-            UiFactory.HudStarsChip(parent, "Stars", UiFactory.CarouselBrown, out _starsHud,
-                GameServices.Instance.Progress.TotalStars + "/" + GameServices.Instance.Progress.MaxStars);
+            // Career total stars (same counter as Hub).
+            var starsInit = GameServices.Instance.Progress.TotalStars + "/" +
+                            GameServices.Instance.Progress.MaxStars;
+            UiFactory.HudStarsChip(parent, "Stars", UiFactory.CarouselBrown, out _starsHud, starsInit);
 
             var close = UiFactory.HudCloseBadge(parent, "Close", UiFactory.CarouselCloseBlue);
             close.onClick.AddListener(() => GameFlow.Instance.ShowHub());
             UiKeyboard.WireSubmit(close);
+
+            // Remaining Jump lives for the focused game (frog icons + count).
+            var livesChip = UiFactory.GlossyChip(parent, "LivesChip", new Vector2(0.5f, 1f),
+                new Vector2(0f, -18f), new Vector2(280f, 64f), UiFactory.CarouselBrown);
+            var lifeIcon = UiFactory.Box(livesChip, "LifeIcon", new Vector2(-88f, 0f), new Vector2(44f, 44f),
+                Color.clear);
+            var lifeImg = lifeIcon.GetComponent<Image>();
+            lifeImg.sprite = UiFactory.FrogHappySprite() ?? UiFactory.FrogSprite();
+            lifeImg.color = Color.white;
+            lifeImg.preserveAspect = true;
+            lifeImg.raycastTarget = false;
+            _livesHud = UiFactory.Text(
+                UiFactory.Box(livesChip, "LivesLabel", new Vector2(24f, 0f), new Vector2(160f, 48f), Color.clear),
+                "LivesText", "Lives × 5", 26, Color.white, TextAnchor.MiddleLeft, true);
 
             // Music mute + Settings — bottom right (same chrome as hub)
             SettingsChrome.PlaceBottomRight(parent, settingsFace: UiFactory.KidsButtonAlt,
@@ -200,15 +238,33 @@ namespace TapTheFrog.UI
             var starsY = frameH * 0.5f - StarsBandTop * frameH;
             var starsRow = UiFactory.Empty(frameRoot, "Stars", new Vector2(0, starsY),
                 new Vector2(StarSpacing * 4f, StarSize + 4));
+            starsRow.SetAsLastSibling();
 
-            var earned = GameServices.Instance.Progress.GetStars(def.id);
+            var starImages = new Image[5];
             for (var s = 0; s < 5; s++)
             {
-                UiFactory.SpriteGraphic(starsRow, "Star" + s, new Vector2((s - 2) * StarSpacing, 0),
-                    new Vector2(StarSize, StarSize),
-                    s < earned ? UiFactory.StarFilledSprite : UiFactory.StarEmptySprite,
-                    true);
+                var img = UiFactory.SpriteGraphic(starsRow, "Star" + s, new Vector2((s - 2) * StarSpacing, 0),
+                    new Vector2(StarSize, StarSize), UiFactory.StarEmptySprite, true);
+                starImages[s] = img;
             }
+
+            Text levelText = null;
+            if (def.isAvailable)
+            {
+                var levelBand = UiFactory.Empty(frameRoot, "LevelBand",
+                    new Vector2(0f, starsY + StarSize * 0.95f), new Vector2(frameW * 0.86f, 40f));
+                levelBand.SetAsLastSibling();
+                levelText = UiFactory.Text(levelBand, "LevelText", "", 18, UiFactory.RankGold,
+                    TextAnchor.MiddleCenter, true);
+            }
+
+            _cardProgress.Add(new CardProgressUi
+            {
+                GameId = def.id,
+                StarImages = starImages,
+                LevelText = levelText
+            });
+            ApplyCardProgressUi(_cardProgress[_cardProgress.Count - 1]);
 
             if (!def.isAvailable)
             {
@@ -243,6 +299,43 @@ namespace TapTheFrog.UI
             }
 
             return root;
+        }
+
+        void ApplyCardProgressUi(CardProgressUi ui)
+        {
+            if (ui == null)
+                return;
+
+            var progress = GameServices.Instance.Progress;
+            // Jump card stars = progress inside the current rank (empty right after a rank-up).
+            var earned = ui.GameId == "jump_the_frog"
+                ? progress.RankStarsIntoCurrent
+                : progress.GetCardStars(ui.GameId);
+            if (ui.StarImages != null)
+            {
+                for (var s = 0; s < ui.StarImages.Length; s++)
+                {
+                    if (ui.StarImages[s] == null)
+                        continue;
+                    ui.StarImages[s].sprite = s < earned
+                        ? UiFactory.StarFilledSprite
+                        : UiFactory.StarEmptySprite;
+                    ui.StarImages[s].color = Color.white;
+                    ui.StarImages[s].enabled = true;
+                }
+            }
+
+            if (ui.LevelText != null)
+            {
+                // Rank name only — star icons carry the progress (no "5/5" text).
+                UiFactory.SetText(ui.LevelText, progress.RankTitle);
+            }
+        }
+
+        void RefreshAllCardProgress()
+        {
+            for (var i = 0; i < _cardProgress.Count; i++)
+                ApplyCardProgressUi(_cardProgress[i]);
         }
 
         static void BuildJumpFrogPreview(RectTransform preview, MiniGameDef def)
@@ -588,9 +681,27 @@ namespace TapTheFrog.UI
 
             if (_clocksHud != null)
                 _clocksHud.text = "× " + GameServices.Instance.Clocks.Clocks;
+
+            RefreshAllCardProgress();
+            RefreshFocusedProgressHud();
+        }
+
+        void RefreshFocusedProgressHud()
+        {
+            var progress = GameServices.Instance.Progress;
+            var def = _games != null && _games.Count > 0 ? _games[WrapIndex(_index, _games.Count)] : null;
+            var showLives = def != null && def.isAvailable && def.id == "jump_the_frog";
+
+            // Top chip = career total stars across the whole game (same idea as Hub).
             if (_starsHud != null)
-                _starsHud.text = GameServices.Instance.Progress.TotalStars + "/" +
-                                 GameServices.Instance.Progress.MaxStars;
+                UiFactory.SetText(_starsHud, progress.TotalStars + "/" + progress.MaxStars);
+
+            if (_livesHud != null)
+            {
+                _livesHud.text = showLives
+                    ? "Lives × " + progress.JumpLives
+                    : "Lives —";
+            }
         }
 
         void Update()

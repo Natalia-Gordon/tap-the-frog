@@ -775,9 +775,11 @@ namespace TapTheFrog.UI
 
             var labelW = HudChipSize.x * 0.55f;
             var icon = HudChipSize.y - 26f;
-            valueText = Text(
+            // White digits on the brown chip — no black shadow/outline stack (reads as a dirty double).
+            valueText = GameText(
                 Box(chip, "Label", new Vector2(-18f, 0f), new Vector2(labelW, HudChipSize.y - 16f), Color.clear),
-                "StarsText", initialValue, HudStarsFontSize, Color.white);
+                "StarsText", initialValue, HudStarsFontSize, Color.white,
+                TextAnchor.MiddleCenter, strokePx: 0, hardShadow: false);
             var starIcon = Box(chip, "StarIcon", new Vector2(HudChipSize.x * 0.28f, 0f),
                 new Vector2(icon, icon), Color.clear);
             var sImg = starIcon.GetComponent<Image>();

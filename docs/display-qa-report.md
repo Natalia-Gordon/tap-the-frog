@@ -47,6 +47,21 @@ $env:TAPTHEFROG_VERSION_CODE = "3"   # must be higher than last Play upload
 
 ---
 
+## Jump lives / timer / pads QA (2026-11-16)
+
+| # | Check | Expected |
+|---|--------|----------|
+| 1 | Timer at start | Shows **60** and counts down one minute |
+| 2 | Lives HUD | 5 frog icons under stars |
+| 3 | Fall in water | One frog icon fades; timer not reduced by fall |
+| 4 | 5th fall before timer ends | **GAME OVER** result screen |
+| 5 | Survive to 0 timer with lives left | Normal end + stars for score |
+| 6 | Pad gaps (Wave Motif) | Short 1/2 phrases; not a fixed looping 1-2 rate |
+| 7 | Rank 0 opening | Teach mix with at least one single and one double |
+| 8 | Rank 5 vs Rank 0 | Earlier / denser doubles; fewer pads visible ahead (7 vs 8) |
+| 9 | Mid-run waves | Later stretch feels harder than the first 10–15 jumps |
+| 10 | Retry same rank | Pad sequence differs from the previous round |
+
 ## Audio / Settings QA (2026-11-16)
 
 | # | Check | Expected |
