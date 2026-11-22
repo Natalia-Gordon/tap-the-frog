@@ -32,11 +32,15 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         const int InitialPadSegments = 10;
         const int FirstStarScore = 30;
         const int StarScoreStep = 30;
+        /// <summary>Distant hills — very slow vs frog (large / far mid-ground).</summary>
+        const float HillsParallaxFactor = 0.04f;
+        const float CloudParallaxFactor = 0.02f;
 
         sealed class FloatingCloud
         {
             public RectTransform Root;
             public float BaseY;
+            public float BaseX;
             public float DriftSpeed;
             public float BobAmplitude;
             public float BobSpeed;
@@ -62,6 +66,9 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         GameObject _rulesRoot;
         Sprite _padSprite;
         PadSequenceGenerator _padSequence;
+        RectTransform _hillsTrack;
+        float _hillsTileWidth;
+        float _parallaxFrogX;
 
         int _padCursor;
         int _rank;
@@ -442,18 +449,21 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         void BuildPondBackground(Transform parent)
         {
             _floatingClouds.Clear();
+            _hillsTrack = null;
+            _hillsTileWidth = 0f;
 
+            var viewport = UiFactory.Empty(parent, "BgViewport", Vector2.zero, Vector2.zero);
+            UiFactory.Stretch(viewport);
+            viewport.gameObject.AddComponent<RectMask2D>();
+
+            // Solid underlay so letterbox/pillarbox never shows camera clear-color.
+            var fill = UiFactory.Panel(viewport, "BgFill", new Color(0.55f, 0.82f, 0.96f, 1f));
+            fill.GetComponent<Image>().raycastTarget = false;
+
+            // Static sky + water (no dunes) — docs/jump-the-frog/background-no-hills.jfif
             var bg = UiFactory.JumpGameBgSprite;
             if (bg != null)
             {
-                var viewport = UiFactory.Empty(parent, "BgViewport", Vector2.zero, Vector2.zero);
-                UiFactory.Stretch(viewport);
-                viewport.gameObject.AddComponent<RectMask2D>();
-
-                // Solid underlay so letterbox/pillarbox never shows camera clear-color (blue strip).
-                var fill = UiFactory.Panel(viewport, "BgFill", new Color(0.55f, 0.82f, 0.96f, 1f));
-                fill.GetComponent<Image>().raycastTarget = false;
-
                 var plate = UiFactory.Empty(viewport, "PondBg", Vector2.zero, Vector2.zero);
                 var img = plate.gameObject.AddComponent<Image>();
                 img.sprite = bg;
@@ -466,15 +476,65 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             }
             else
             {
-                var skyPanel = UiFactory.Panel(parent, "Sky", new Color(0.72f, 0.90f, 0.98f));
-                skyPanel.GetComponent<Image>().raycastTarget = false;
-                UiFactory.Box(parent, "Hills", new Vector2(0, 40), new Vector2(2400, 420),
-                    new Color(0.98f, 0.82f, 0.22f));
-                UiFactory.Box(parent, "Water", new Vector2(0, -260), new Vector2(2400, 520),
+                UiFactory.Box(viewport, "Water", new Vector2(0, -260), new Vector2(2400, 520),
                     new Color(0.22f, 0.55f, 0.92f));
             }
 
+            // Scrolling hills sit on the water horizon of the no-hills plate.
+            const float HillsBandMinY = 0.48f;
+            const float HillsBandMaxY = 0.68f;
+
+            var hills = UiFactory.JumpBgHillsSprite;
+            if (hills != null)
+            {
+                var hillsBand = UiFactory.Empty(viewport, "HillsBand", Vector2.zero, Vector2.zero);
+                hillsBand.anchorMin = new Vector2(0f, HillsBandMinY);
+                hillsBand.anchorMax = new Vector2(1f, HillsBandMaxY);
+                hillsBand.offsetMin = Vector2.zero;
+                hillsBand.offsetMax = Vector2.zero;
+                hillsBand.gameObject.AddComponent<RectMask2D>();
+
+                // Solid earth under the dunes (brown ground above the waterline).
+                var earth = UiFactory.Panel(hillsBand, "Earth", new Color(0.52f, 0.30f, 0.12f, 1f));
+                earth.anchorMin = new Vector2(0f, 0f);
+                earth.anchorMax = new Vector2(1f, 0.20f);
+                earth.offsetMin = Vector2.zero;
+                earth.offsetMax = Vector2.zero;
+                earth.GetComponent<Image>().raycastTarget = false;
+
+                var bandH = RefScreenH * (HillsBandMaxY - HillsBandMinY);
+                var hillAspect = hills.rect.height > 0.01f
+                    ? hills.rect.width / hills.rect.height
+                    : 5.4f;
+                var tileH = bandH;
+                var tileW = Mathf.Max(RefScreenW * 1.05f, tileH * hillAspect);
+
+                _hillsTrack = UiFactory.Empty(hillsBand, "HillsTrack", Vector2.zero,
+                    new Vector2(tileW * 2f, tileH));
+                _hillsTrack.anchorMin = _hillsTrack.anchorMax = new Vector2(0.5f, 0f);
+                _hillsTrack.pivot = new Vector2(0f, 0f);
+                _hillsTrack.anchoredPosition = new Vector2(-tileW * 0.5f, 0f);
+                _hillsTrack.SetAsLastSibling();
+
+                for (var i = 0; i < 2; i++)
+                {
+                    var tile = UiFactory.Empty(_hillsTrack, "Hills" + i,
+                        new Vector2(i * tileW, 0f), new Vector2(tileW, tileH));
+                    tile.anchorMin = tile.anchorMax = new Vector2(0f, 0f);
+                    tile.pivot = new Vector2(0f, 0f);
+                    var himg = tile.gameObject.AddComponent<Image>();
+                    himg.sprite = hills;
+                    himg.color = Color.white;
+                    himg.preserveAspect = false;
+                    himg.type = Image.Type.Simple;
+                    himg.raycastTarget = false;
+                }
+
+                _hillsTileWidth = tileW;
+            }
+
             BuildFloatingClouds(parent);
+            SyncParallaxLayers(0f);
         }
 
         void BuildFloatingClouds(Transform parent)
@@ -516,6 +576,7 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
                 {
                     Root = cloud,
                     BaseY = pos.y,
+                    BaseX = pos.x,
                     DriftSpeed = drift[i % drift.Length],
                     BobAmplitude = 6f + (i % 4) * 2.5f,
                     BobSpeed = 0.35f + (i % 5) * 0.08f,
@@ -532,24 +593,47 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
 
             var t = Time.time;
             var wrapHalf = RefScreenW * 0.55f;
+            var frogLinked = -_parallaxFrogX * CloudParallaxFactor;
             for (var i = 0; i < _floatingClouds.Count; i++)
             {
                 var c = _floatingClouds[i];
                 if (c.Root == null)
                     continue;
 
-                var pos = c.Root.anchoredPosition;
-                pos.x += c.DriftSpeed * Time.deltaTime;
-                pos.y = c.BaseY + Mathf.Sin(t * c.BobSpeed + c.BobPhase) * c.BobAmplitude;
-
+                c.BaseX += c.DriftSpeed * Time.deltaTime;
                 var margin = c.HalfWidth + 40f;
-                if (pos.x < -wrapHalf - margin)
-                    pos.x += RefScreenW + margin * 2f;
-                else if (pos.x > wrapHalf + margin)
-                    pos.x -= RefScreenW + margin * 2f;
+                if (c.BaseX < -wrapHalf - margin)
+                    c.BaseX += RefScreenW + margin * 2f;
+                else if (c.BaseX > wrapHalf + margin)
+                    c.BaseX -= RefScreenW + margin * 2f;
 
+                var pos = c.Root.anchoredPosition;
+                pos.x = c.BaseX + frogLinked;
+                pos.y = c.BaseY + Mathf.Sin(t * c.BobSpeed + c.BobPhase) * c.BobAmplitude;
                 c.Root.anchoredPosition = pos;
             }
+        }
+
+        void SyncParallaxLayers(float frogX)
+        {
+            _parallaxFrogX = frogX;
+            if (_hillsTrack == null || _hillsTileWidth <= 1f)
+                return;
+
+            var baseX = -_hillsTileWidth * 0.5f;
+            var x = baseX + WrapParallaxOffset(-frogX * HillsParallaxFactor, _hillsTileWidth);
+            _hillsTrack.anchoredPosition = new Vector2(x, _hillsTrack.anchoredPosition.y);
+        }
+
+        static float WrapParallaxOffset(float x, float tileWidth)
+        {
+            if (tileWidth <= 1f)
+                return x;
+            while (x <= -tileWidth)
+                x += tileWidth;
+            while (x > 0f)
+                x -= tileWidth;
+            return x;
         }
 
         static void AddSparkles(Transform pad, Vector2 offset)
@@ -864,29 +948,35 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         {
             if (_world == null || _frog == null)
                 return;
-            var targetX = WorldFollowX - _frog.anchoredPosition.x;
+            var frogX = _frog.anchoredPosition.x;
+            var targetX = WorldFollowX - frogX;
             if (instant)
             {
                 _world.anchoredPosition = new Vector2(targetX, _world.anchoredPosition.y);
+                SyncParallaxLayers(frogX);
                 return;
             }
 
-            StartCoroutine(SlideWorld(targetX));
+            StartCoroutine(SlideWorld(targetX, frogX));
         }
 
-        IEnumerator SlideWorld(float targetX)
+        IEnumerator SlideWorld(float targetX, float frogX)
         {
             var start = _world.anchoredPosition;
             var end = new Vector2(targetX, start.y);
+            var startFrogX = _parallaxFrogX;
             var t = 0f;
             while (t < 1f)
             {
                 t += Time.deltaTime * 4f;
-                _world.anchoredPosition = Vector2.Lerp(start, end, Mathf.SmoothStep(0f, 1f, t));
+                var u = Mathf.SmoothStep(0f, 1f, t);
+                _world.anchoredPosition = Vector2.Lerp(start, end, u);
+                SyncParallaxLayers(Mathf.Lerp(startFrogX, frogX, u));
                 yield return null;
             }
 
             _world.anchoredPosition = end;
+            SyncParallaxLayers(frogX);
         }
 
         void RefreshTimerText()

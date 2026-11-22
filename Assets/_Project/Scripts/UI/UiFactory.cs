@@ -206,8 +206,10 @@ namespace TapTheFrog.UI
             _jumpDoubleButtonSprite ??= LoadArtSprite("button_jump_double", "button_jump_double.png");
         public static Sprite LilyPadSprite =>
             _lilyPadSprite ??= LoadArtSprite("lily_pad", "lily_pad.png");
+        /// <summary>Sky + water plate without dunes (docs/.../background-no-hills.jfif). Falls back to legacy full BG.</summary>
         public static Sprite JumpGameBgSprite =>
-            _jumpGameBgSprite ??= LoadArtSprite("jump_game_bg", "jump_game_bg.png");
+            _jumpGameBgSprite ??= LoadArtSprite("jump_game_bg_no_hills", "jump_game_bg_no_hills.png")
+                                  ?? LoadArtSprite("jump_game_bg", "jump_game_bg.png");
         public static Sprite JumpRulesPopupSprite =>
             _jumpRulesPopupSprite ??= LoadArtSprite("jump_rules_popup", "jump_rules_popup.png");
         /// <summary>Green leaf CTA cropped from the rules parchment (for ColorTint / scale animation).</summary>
@@ -219,8 +221,10 @@ namespace TapTheFrog.UI
             _frogWithClockSprite ??= LoadArtSprite("frog_with_clock", "frog_with_clock.png");
         public static Sprite JumpBgSkySprite =>
             _jumpBgSkySprite ??= LoadArtSprite("jump_bg_clouds", "jump_bg_clouds.png", "jump_bg_sky.png");
+        /// <summary>Hills-only strip for parallax (docs/backgrount-hills-only.jfif → jump_bg_hills_only.png).</summary>
         public static Sprite JumpBgHillsSprite =>
-            _jumpBgHillsSprite ??= LoadArtSprite("jump_bg_hills", "jump_bg_hills.png");
+            _jumpBgHillsSprite ??= LoadArtSprite("jump_bg_hills_only", "jump_bg_hills_only.png")
+                                   ?? LoadArtSprite("jump_bg_hills", "jump_bg_hills.png");
         public static Sprite JumpBgWaterSprite =>
             _jumpBgWaterSprite ??= LoadArtSprite("jump_bg_water", "jump_bg_water.png");
 
