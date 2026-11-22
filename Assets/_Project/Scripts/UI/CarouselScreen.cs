@@ -133,7 +133,7 @@ namespace TapTheFrog.UI
             close.onClick.AddListener(() => GameFlow.Instance.ShowHub());
             UiKeyboard.WireSubmit(close);
 
-            // Remaining Jump lives for the focused game (frog icons + count).
+            // Global lives pool (shared by every mini-game) — frog icon + count.
             var livesChip = UiFactory.GlossyChip(parent, "LivesChip", new Vector2(0.5f, 1f),
                 new Vector2(0f, -18f), new Vector2(280f, 64f), UiFactory.CarouselBrown);
             var lifeIcon = UiFactory.Box(livesChip, "LifeIcon", new Vector2(-88f, 0f), new Vector2(44f, 44f),
@@ -143,9 +143,11 @@ namespace TapTheFrog.UI
             lifeImg.color = Color.white;
             lifeImg.preserveAspect = true;
             lifeImg.raycastTarget = false;
-            _livesHud = UiFactory.Text(
+            var livesInit = "Lives × " + GameServices.Instance.Progress.JumpLives;
+            _livesHud = UiFactory.GameText(
                 UiFactory.Box(livesChip, "LivesLabel", new Vector2(24f, 0f), new Vector2(160f, 48f), Color.clear),
-                "LivesText", "Lives × 5", 26, Color.white, TextAnchor.MiddleLeft, true);
+                "LivesText", livesInit, 26, Color.white,
+                TextAnchor.MiddleLeft, strokePx: 0, hardShadow: false);
 
             // Music mute + Settings — bottom right (same chrome as hub)
             SettingsChrome.PlaceBottomRight(parent, settingsFace: UiFactory.KidsButtonAlt,
@@ -307,10 +309,11 @@ namespace TapTheFrog.UI
                 return;
 
             var progress = GameServices.Instance.Progress;
-            // Jump card stars = progress inside the current rank (empty right after a rank-up).
+            // Card = current rank state only (no lives on the card; lives are global up top).
+            // Stars fill toward the next rank and reset empty after a rank-up.
             var earned = ui.GameId == "jump_the_frog"
                 ? progress.RankStarsIntoCurrent
-                : progress.GetCardStars(ui.GameId);
+                : 0;
             if (ui.StarImages != null)
             {
                 for (var s = 0; s < ui.StarImages.Length; s++)
@@ -327,7 +330,7 @@ namespace TapTheFrog.UI
 
             if (ui.LevelText != null)
             {
-                // Rank name only — star icons carry the progress (no "5/5" text).
+                // Rank name only — star icons carry in-rank progress (no "x/5" text).
                 UiFactory.SetText(ui.LevelText, progress.RankTitle);
             }
         }
@@ -689,19 +692,14 @@ namespace TapTheFrog.UI
         void RefreshFocusedProgressHud()
         {
             var progress = GameServices.Instance.Progress;
-            var def = _games != null && _games.Count > 0 ? _games[WrapIndex(_index, _games.Count)] : null;
-            var showLives = def != null && def.isAvailable && def.id == "jump_the_frog";
 
-            // Top chip = career total stars across the whole game (same idea as Hub).
+            // Top HUD = career totals (not per-card / per-rank).
             if (_starsHud != null)
                 UiFactory.SetText(_starsHud, progress.TotalStars + "/" + progress.MaxStars);
 
+            // Lives are global for every mini-game — always show the shared pool.
             if (_livesHud != null)
-            {
-                _livesHud.text = showLives
-                    ? "Lives × " + progress.JumpLives
-                    : "Lives —";
-            }
+                UiFactory.SetText(_livesHud, "Lives × " + progress.JumpLives);
         }
 
         void Update()

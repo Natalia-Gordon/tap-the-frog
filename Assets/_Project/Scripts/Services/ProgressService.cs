@@ -21,6 +21,7 @@ namespace TapTheFrog.Services
         public int TotalStars => _save.Data.totalStars;
         public int MaxStars => _save.Data.maxStarsAvailable;
         public int RankXp => _save.Data.rankXp;
+        /// <summary>Global lives pool shared by all mini-games (save key kept as jumpLives).</summary>
         public int JumpLives => Mathf.Clamp(_save.Data.jumpLives, 0, MaxJumpLives);
 
         public ProgressService(SaveService save)
@@ -153,7 +154,7 @@ namespace TapTheFrog.Services
             OnChanged?.Invoke();
         }
 
-        /// <summary>Set remaining Jump lives and persist (0–<see cref="MaxJumpLives"/>).</summary>
+        /// <summary>Set the global lives pool and persist (0–<see cref="MaxJumpLives"/>).</summary>
         public void SetJumpLives(int lives)
         {
             lives = Mathf.Clamp(lives, 0, MaxJumpLives);
