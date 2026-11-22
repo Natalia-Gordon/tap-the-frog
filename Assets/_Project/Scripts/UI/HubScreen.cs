@@ -94,7 +94,7 @@ namespace TapTheFrog.UI
             frogBob.pulseSpeed = 3.4f;
 
             // Stars chip + close — mirrored margins vs clocks
-            UiFactory.HudStarsChip(parent, "Stars", UiFactory.ChipBrown, out _starsText, "0/70");
+            UiFactory.HudStarsChip(parent, "Stars", UiFactory.ChipBrown, out _starsText, "0");
             var close = UiFactory.HudCloseBadge(parent, "Close", UiFactory.CloseBlue);
             close.onClick.AddListener(() => Application.Quit());
             UiKeyboard.WireSubmit(close);
@@ -193,7 +193,7 @@ namespace TapTheFrog.UI
             if (_clocksText != null)
                 _clocksText.text = "× " + s.Clocks.Clocks;
             if (_starsText != null)
-                UiFactory.SetText(_starsText, s.Progress.TotalStars + "/" + s.Progress.MaxStars);
+                UiFactory.SetText(_starsText, s.Progress.TotalStars.ToString());
             if (_rankText != null)
                 UiFactory.SetText(_rankText, s.Progress.RankTitle);
             if (_rankFill != null)

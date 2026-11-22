@@ -28,7 +28,13 @@ namespace TapTheFrog.Services
         {
             _save = save;
             MigrateProgressIfNeeded();
-            RecalculateTotalStars();
+            // Older builds stored totalStars as sum(bestStars) and never grew — heal from rankXp.
+            if (_save.Data.totalStars < _save.Data.rankXp)
+            {
+                _save.Data.totalStars = _save.Data.rankXp;
+                _save.Save();
+            }
+
             if (_save.Data.jumpLives < 0 || _save.Data.jumpLives > MaxJumpLives)
             {
                 _save.Data.jumpLives = MaxJumpLives;
@@ -133,17 +139,23 @@ namespace TapTheFrog.Services
                 changed = true;
             }
 
-            // Rank progress: this run's stars count as XP (5★ ⇒ +5 XP ⇒ next rank).
+            // Rank progress + career star total (every earned star counts, not just personal best).
             if (stars > 0)
             {
+                var oldRank = _save.Data.rankXp / XpPerRank;
                 _save.Data.rankXp += stars;
+                _save.Data.totalStars += stars;
+                var newRank = _save.Data.rankXp / XpPerRank;
+                // If this run ranked up, put the full haul on the new rank meter
+                // (so a 2★ rank-up shows 2★ on Rank N, not a 1★ remainder).
+                if (newRank > oldRank)
+                    _save.Data.rankXp = newRank * XpPerRank + stars;
                 changed = true;
             }
 
             if (!changed)
                 return;
 
-            RecalculateTotalStars();
             if (stars > 0)
                 UnlockAchievement("first_star");
             if (TotalStars >= 5)
@@ -207,8 +219,9 @@ namespace TapTheFrog.Services
             if (_save.Data.jumpLives <= 0 || _save.Data.jumpLives > MaxJumpLives)
                 _save.Data.jumpLives = MaxJumpLives;
 
-            RecalculateTotalStars();
             RebuildRankXpFromStars();
+            // Seed career total from rank XP (cumulative earned), not best-only.
+            _save.Data.totalStars = Mathf.Max(_save.Data.totalStars, _save.Data.rankXp);
             PruneStarAchievements();
             _save.Data.progressSchemaVersion = PlayerSave.CurrentProgressSchema;
             _save.Save();
@@ -235,11 +248,6 @@ namespace TapTheFrog.Services
         {
             if (!_save.Data.achievements.Contains(id))
                 _save.Data.achievements.Add(id);
-        }
-
-        void RecalculateTotalStars()
-        {
-            _save.Data.totalStars = _save.Data.games.Sum(g => g.bestStars);
         }
 
         GameProgressEntry Find(string gameId)

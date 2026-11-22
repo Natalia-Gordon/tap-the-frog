@@ -124,9 +124,8 @@ namespace TapTheFrog.UI
             titleRoot.gameObject.SetActive(false);
             _titleText = null;
 
-            // Career total stars (same counter as Hub).
-            var starsInit = GameServices.Instance.Progress.TotalStars + "/" +
-                            GameServices.Instance.Progress.MaxStars;
+            // Career total stars earned (plain count — not best/max).
+            var starsInit = GameServices.Instance.Progress.TotalStars.ToString();
             UiFactory.HudStarsChip(parent, "Stars", UiFactory.CarouselBrown, out _starsHud, starsInit);
 
             var close = UiFactory.HudCloseBadge(parent, "Close", UiFactory.CarouselCloseBlue);
@@ -693,9 +692,9 @@ namespace TapTheFrog.UI
         {
             var progress = GameServices.Instance.Progress;
 
-            // Top HUD = career totals (not per-card / per-rank).
+            // Top HUD = career total stars earned (plain number).
             if (_starsHud != null)
-                UiFactory.SetText(_starsHud, progress.TotalStars + "/" + progress.MaxStars);
+                UiFactory.SetText(_starsHud, progress.TotalStars.ToString());
 
             // Lives are global for every mini-game — always show the shared pool.
             if (_livesHud != null)
