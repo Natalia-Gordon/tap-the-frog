@@ -68,18 +68,17 @@ namespace TapTheFrog.Services
         /// <summary>Stars into the current rank (0 after a rank-up, fills toward the next rank).</summary>
         public int RankStarsIntoCurrent => Mathf.Clamp(_save.Data.rankXp % XpPerRank, 0, XpPerRank);
 
-        /// <summary>Rank title as if <paramref name="bonusXp"/> were already added (mid-run preview).</summary>
-        public string PreviewRankTitle(int bonusXp)
+        public string RankTitleAt(int index)
         {
-            var xp = Mathf.Max(0, _save.Data.rankXp + Mathf.Max(0, bonusXp));
-            var index = Mathf.Clamp(xp / XpPerRank, 0, RankTitles.Length - 1);
+            index = Mathf.Clamp(index, 0, RankTitles.Length - 1);
             return $"Rank {index}: {RankTitles[index]}";
         }
 
-        public int PreviewRankIndex(int bonusXp)
+        /// <summary>Fill 0–1 for the current rank segment (5 stars = full).</summary>
+        public float RankSegmentFill(int bonusStars = 0)
         {
-            var xp = Mathf.Max(0, _save.Data.rankXp + Mathf.Max(0, bonusXp));
-            return Mathf.Clamp(xp / XpPerRank, 0, RankTitles.Length - 1);
+            var into = (_save.Data.rankXp % XpPerRank) + Mathf.Max(0, bonusStars);
+            return Mathf.Clamp01(into / (float)XpPerRank);
         }
 
         public int GetStars(string gameId)
@@ -139,17 +138,11 @@ namespace TapTheFrog.Services
                 changed = true;
             }
 
-            // Rank progress + career star total (every earned star counts, not just personal best).
+            // Rank progress + career star total (every earned star counts once — no rank-skip snap).
             if (stars > 0)
             {
-                var oldRank = _save.Data.rankXp / XpPerRank;
                 _save.Data.rankXp += stars;
                 _save.Data.totalStars += stars;
-                var newRank = _save.Data.rankXp / XpPerRank;
-                // If this run ranked up, put the full haul on the new rank meter
-                // (so a 2★ rank-up shows 2★ on Rank N, not a 1★ remainder).
-                if (newRank > oldRank)
-                    _save.Data.rankXp = newRank * XpPerRank + stars;
                 changed = true;
             }
 

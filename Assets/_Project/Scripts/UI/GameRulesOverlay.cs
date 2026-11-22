@@ -295,8 +295,8 @@ namespace TapTheFrog.UI
         {
             yield return Line(VisualRtl("עזרו לצפרדע לקפוץ על עלי הנופר!"), UiFactory.CartoonGreen, IntroFontSize);
             yield return Line(VisualRtl("יש לכם 60 שניות ו־5 חיים — אספו כמה שיותר כוכבים!"),
-                UiFactory.CartoonGold, IntroFontSize);
-            yield return SplitLine("כוכבים:", "150 / 120 / 90 / 60 / 30", UiFactory.CartoonGold, LineFontSize);
+                UiFactory.CartoonGreen, IntroFontSize);
+            yield return Line(VisualRtl("והרוויחו כוכב כל 30 קפיצות"), UiFactory.CartoonGreen, LineFontSize);
             yield return Gap();
             yield return Line(VisualRtl("קפיצה אחת = נקודה אחת"), UiFactory.CartoonGreen, LineFontSize);
             yield return Line(VisualRtl("קפיצה כפולה = שתי נקודות"), UiFactory.CartoonGreen, LineFontSize);
@@ -305,8 +305,8 @@ namespace TapTheFrog.UI
             yield return Gap();
 
             // Same jump-button thumbnails on desktop and mobile (replaces Shift / side-button text).
-            yield return IconLine("קפיצה אחת", UiFactory.JumpOneButtonSprite, UiFactory.CartoonGold, LineFontSize);
-            yield return IconLine("קפיצה כפולה", UiFactory.JumpDoubleButtonSprite, UiFactory.CartoonGold, LineFontSize);
+            yield return IconLine("קפיצה אחת", UiFactory.JumpOneButtonSprite, UiFactory.CartoonGreen, LineFontSize);
+            yield return IconLine("קפיצה כפולה", UiFactory.JumpDoubleButtonSprite, UiFactory.CartoonGreen, LineFontSize);
         }
 
         static RuleLine Line(string text, CartoonTextPalette palette, float fontSize, bool hardShadow = false) =>
