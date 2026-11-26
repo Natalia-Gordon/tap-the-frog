@@ -228,6 +228,19 @@ namespace TapTheFrog.UI
         public static Sprite JumpBgWaterSprite =>
             _jumpBgWaterSprite ??= LoadArtSprite("jump_bg_water", "jump_bg_water.png");
 
+        static readonly Dictionary<int, Sprite> _jumpTreeSprites = new Dictionary<int, Sprite>();
+
+        /// <summary>Tree sprites sliced from docs/jump-the-frog/background-trees.jfif (jump_tree_00..24).</summary>
+        public static Sprite JumpTreeSprite(int index)
+        {
+            if (_jumpTreeSprites.TryGetValue(index, out var cached) && cached != null)
+                return cached;
+            var name = $"jump_tree_{index:00}";
+            var sprite = LoadArtSprite(name, name + ".png");
+            _jumpTreeSprites[index] = sprite;
+            return sprite;
+        }
+
         /// <summary>Individual cloud sprites baked from docs/jump-the-frog-background-ananim.jfif.</summary>
         public static IReadOnlyList<Sprite> JumpCloudSprites
         {

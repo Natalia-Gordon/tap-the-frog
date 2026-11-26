@@ -68,6 +68,7 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         Sprite _padSprite;
         PadSequenceGenerator _padSequence;
         RectTransform _hillsTrack;
+        RectTransform _treesTrack;
         float _hillsTileWidth;
         float _parallaxFrogX;
 
@@ -462,6 +463,7 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
         {
             _floatingClouds.Clear();
             _hillsTrack = null;
+            _treesTrack = null;
             _hillsTileWidth = 0f;
 
             var viewport = UiFactory.Empty(parent, "BgViewport", Vector2.zero, Vector2.zero);
@@ -543,6 +545,19 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
                 }
 
                 _hillsTileWidth = tileW;
+
+                // Trees live outside the masked band (crests reach its top edge) but scroll with the hills.
+                var treeBand = UiFactory.Empty(viewport, "TreesBand", Vector2.zero, Vector2.zero);
+                treeBand.anchorMin = new Vector2(0f, HillsBandMinY);
+                treeBand.anchorMax = new Vector2(1f, HillsBandMaxY);
+                treeBand.offsetMin = Vector2.zero;
+                treeBand.offsetMax = Vector2.zero;
+                _treesTrack = UiFactory.Empty(treeBand, "TreesTrack", Vector2.zero,
+                    new Vector2(tileW * 2f, tileH));
+                _treesTrack.anchorMin = _treesTrack.anchorMax = new Vector2(0.5f, 0f);
+                _treesTrack.pivot = new Vector2(0f, 0f);
+                _treesTrack.anchoredPosition = new Vector2(-tileW * 0.5f, 0f);
+                BuildHillTrees(_treesTrack, tileW, tileH);
             }
 
             BuildFloatingClouds(parent);
@@ -635,6 +650,87 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             var baseX = -_hillsTileWidth * 0.5f;
             var x = baseX + WrapParallaxOffset(-frogX * HillsParallaxFactor, _hillsTileWidth);
             _hillsTrack.anchoredPosition = new Vector2(x, _hillsTrack.anchoredPosition.y);
+            if (_treesTrack != null)
+                _treesTrack.anchoredPosition = new Vector2(x, _treesTrack.anchoredPosition.y);
+        }
+
+        // Crest height (0 = bottom, 1 = top of the strip) sampled across one hills tile.
+        static readonly float[] HillRidge =
+        {
+            0.996f, 0.996f, 0.966f, 0.899f, 0.784f, 0.683f, 0.657f, 0.69f, 0.735f, 0.757f, 0.761f, 0.754f,
+            0.72f, 0.657f, 0.612f, 0.604f, 0.631f, 0.672f, 0.713f, 0.746f, 0.757f, 0.754f, 0.735f, 0.705f,
+            0.683f, 0.69f, 0.72f, 0.765f, 0.81f, 0.847f, 0.877f, 0.892f, 0.899f, 0.892f, 0.866f, 0.825f,
+            0.761f, 0.69f, 0.616f, 0.541f, 0.545f, 0.53f, 0.5f, 0.56f, 0.683f, 0.806f, 0.914f, 0.97f,
+            0.97f, 0.91f, 0.802f, 0.679f, 0.556f, 0.5f, 0.53f, 0.545f, 0.541f, 0.616f, 0.69f, 0.765f,
+            0.825f, 0.866f, 0.892f, 0.899f, 0.892f, 0.873f, 0.847f, 0.81f, 0.765f, 0.72f, 0.69f, 0.687f,
+            0.705f, 0.735f, 0.754f, 0.757f, 0.743f, 0.713f, 0.668f, 0.627f, 0.604f, 0.612f, 0.66f, 0.72f,
+            0.754f, 0.761f, 0.757f, 0.731f, 0.69f, 0.657f, 0.683f, 0.787f, 0.903f, 0.97f, 0.996f, 0.996f
+        };
+
+        // Tree families (indices into jump_tree_XX). Rank N shows families 0..N, so every
+        // new stage adds one more tree type on the hills.
+        static readonly int[][] TreeFamilies =
+        {
+            new[] { 13 },                 // rank 0: golden round canopy
+            new[] { 8 },                  // rank 1: orange mushroom canopy
+            new[] { 19 },                 // rank 2: orange ball tree
+            new[] { 15, 14 },             // rank 3: trunked broadleaf
+            new[] { 0, 1 },               // rank 4: lumpy golden boulders
+            new[] { 2, 5, 6, 12 },        // rank 5: swirl / slender trees
+            new[] { 16, 17, 18 },         // rank 6
+            new[] { 9, 10, 11 },          // rank 7
+            new[] { 20, 21, 22 },         // rank 8
+            new[] { 4, 3, 7, 23, 24 }     // rank 9: little ones, everything
+        };
+
+        void BuildHillTrees(RectTransform track, float tileW, float tileH)
+        {
+            var progress = GameServices.Instance != null ? GameServices.Instance.Progress : null;
+            var rank = Mathf.Clamp(progress != null ? _runStartRank : 0, 0, TreeFamilies.Length - 1);
+
+            // Layout is identical on both tiles so the wrap seam stays invisible.
+            const int slots = 14;
+            for (var tile = 0; tile < 2; tile++)
+            {
+                var rng = new System.Random(7919);
+                for (var s = 0; s < slots; s++)
+                {
+                    // Newest family anchors every few slots so a fresh unlock is always visible.
+                    var familyIdx = (s % 3 == 0) ? rank : rng.Next(0, rank + 1);
+                    var fam = TreeFamilies[familyIdx];
+                    var spriteIdx = fam[rng.Next(0, fam.Length)];
+                    var jitter = (float)rng.NextDouble();
+                    var sizeT = (float)rng.NextDouble();
+                    if (rng.NextDouble() < 0.18 && s % 3 != 0)
+                        continue;
+
+                    var sprite = UiFactory.JumpTreeSprite(spriteIdx);
+                    if (sprite == null)
+                        continue;
+
+                    var u = Mathf.Clamp((s + 0.25f + jitter * 0.5f) / slots, 0.03f, 0.97f);
+                    var f = u * HillRidge.Length - 0.5f;
+                    var i0 = Mathf.Clamp(Mathf.FloorToInt(f), 0, HillRidge.Length - 1);
+                    var i1 = Mathf.Min(i0 + 1, HillRidge.Length - 1);
+                    var ridge = Mathf.Lerp(HillRidge[i0], HillRidge[i1], Mathf.Clamp01(f - i0));
+
+                    var h = tileH * Mathf.Lerp(0.30f, 0.46f, sizeT);
+                    var aspect = sprite.rect.width / Mathf.Max(1f, sprite.rect.height);
+                    var w = Mathf.Min(h * aspect, tileH * 0.55f);
+                    h = w / Mathf.Max(0.1f, aspect);
+
+                    var node = UiFactory.Empty(track, "Tree" + tile + "_" + s,
+                        new Vector2(tile * tileW + u * tileW, ridge * tileH - h * 0.14f),
+                        new Vector2(w, h));
+                    node.anchorMin = node.anchorMax = new Vector2(0f, 0f);
+                    node.pivot = new Vector2(0.5f, 0f);
+                    var img = node.gameObject.AddComponent<Image>();
+                    img.sprite = sprite;
+                    img.color = Color.white;
+                    img.preserveAspect = true;
+                    img.raycastTarget = false;
+                }
+            }
         }
 
         static float WrapParallaxOffset(float x, float tileWidth)
