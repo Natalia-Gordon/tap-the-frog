@@ -10,6 +10,7 @@ namespace TapTheFrog.UI
         const float DefaultButtonSize = 118f;
         const float CompactButtonSize = 72f;
         const float Gap = 14f;
+        public const string PrivacyPolicyUrl = "https://natalia-gordon.github.io/tap-the-frog/privacy.html";
 
         /// <summary>
         /// Bottom-right cluster: mute (left) then settings (right).
@@ -93,20 +94,20 @@ namespace TapTheFrog.UI
             settingsRoot = new GameObject("Settings");
             settingsRoot.transform.SetParent(parent, false);
             var overlay = UiFactory.Panel(settingsRoot.transform, "Dim", new Color(0, 0, 0, 0.5f));
-            var modal = UiFactory.Box(overlay, "Modal", Vector2.zero, new Vector2(620, 520),
+            var modal = UiFactory.Box(overlay, "Modal", Vector2.zero, new Vector2(620, 600),
                 UiFactory.ChipBrown, true);
-            UiFactory.Text(UiFactory.Box(modal, "Title", new Vector2(0, 200), new Vector2(500, 56), Color.clear),
+            UiFactory.Text(UiFactory.Box(modal, "Title", new Vector2(0, 240), new Vector2(500, 56), Color.clear),
                 "TitleText", "Settings", 44, Color.white);
 
             var audio = GameServices.Instance.Audio;
 
-            BuildVolumeSlider(modal, "MusicVolume", "Music", new Vector2(0, 110), audio.MusicVolume,
+            BuildVolumeSlider(modal, "MusicVolume", "Music", new Vector2(0, 148), audio.MusicVolume,
                 v => audio.MusicVolume = v);
-            BuildVolumeSlider(modal, "SplashVolume", "Splash", new Vector2(0, 20), audio.SplashVolume,
+            BuildVolumeSlider(modal, "SplashVolume", "Splash", new Vector2(0, 58), audio.SplashVolume,
                 v => audio.SplashVolume = v);
 
             var muteLabel = audio.MusicMuted ? "Unmute Music" : "Mute Music";
-            var mute = UiFactory.Button(modal, "MuteMusic", new Vector2(0, -80), new Vector2(300, 70),
+            var mute = UiFactory.Button(modal, "MuteMusic", new Vector2(0, -40), new Vector2(300, 66),
                 UiFactory.SkyBlue, muteLabel, 28);
             var root = settingsRoot;
             mute.onClick.AddListener(() =>
@@ -117,7 +118,15 @@ namespace TapTheFrog.UI
                     audio.MusicMuted ? "Unmute Music" : "Mute Music";
             });
 
-            var close = UiFactory.Button(modal, "Close", new Vector2(0, -180), new Vector2(220, 70),
+            var privacy = UiFactory.Button(modal, "PrivacyPolicy", new Vector2(0, -124), new Vector2(300, 62),
+                UiFactory.ChipBrownDark, "Privacy Policy", 26);
+            privacy.onClick.AddListener(() =>
+            {
+                audio.PlayClick();
+                Application.OpenURL(PrivacyPolicyUrl);
+            });
+
+            var close = UiFactory.Button(modal, "Close", new Vector2(0, -216), new Vector2(220, 68),
                 UiFactory.CloseBlue, "Close", 32);
             close.onClick.AddListener(() =>
             {
@@ -127,6 +136,7 @@ namespace TapTheFrog.UI
                     host.NotifyClosed();
             });
             UiKeyboard.WireSubmit(mute);
+            UiKeyboard.WireSubmit(privacy);
             UiKeyboard.WireSubmit(close, activateWhenUnfocused: true);
             UiKeyboard.FocusSelectable(close);
         }
