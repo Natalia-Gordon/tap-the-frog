@@ -44,6 +44,7 @@ namespace TapTheFrog.UI
         static Sprite _jumpDoubleButtonSprite;
         static Sprite _lilyPadSprite;
         static Sprite _jumpRulesPopupSprite;
+        static Sprite _jumpResultPopupSprite;
         static Sprite _jumpRulesCtaSprite;
         static Sprite _jumpTimerSprite;
         static Sprite _frogWithClockSprite;
@@ -212,6 +213,8 @@ namespace TapTheFrog.UI
                                   ?? LoadArtSprite("jump_game_bg", "jump_game_bg.png");
         public static Sprite JumpRulesPopupSprite =>
             _jumpRulesPopupSprite ??= LoadArtSprite("jump_rules_popup", "jump_rules_popup.png");
+        public static Sprite JumpResultPopupSprite =>
+            _jumpResultPopupSprite ??= LoadArtSprite("jump_result_popup", "jump_result_popup.png");
         /// <summary>Green leaf CTA cropped from the rules parchment (for ColorTint / scale animation).</summary>
         public static Sprite JumpRulesCtaSprite =>
             _jumpRulesCtaSprite ??= LoadArtSprite("jump_rules_cta", "jump_rules_cta.png");
@@ -270,9 +273,10 @@ namespace TapTheFrog.UI
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
-            // Landscape phones: prefer height so HUD/buttons keep size; bg uses cover-fit separately.
-            scaler.matchWidthOrHeight = 1f;
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            // Expand keeps the full 1920x1080 reference visible in any window shape (portrait,
+            // square foldable, split-screen). On wide landscape screens it matches height as before;
+            // the background plate still uses cover-fit.
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             go.AddComponent<GraphicRaycaster>();
             return canvas;
         }
@@ -433,17 +437,34 @@ namespace TapTheFrog.UI
             return rt;
         }
 
-        public static Button GlossyIconButton(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
-            Vector2 size, Sprite icon, Color iconColor, Color? faceColor = null)
+        /// <summary>
+        /// Shared kids-style button body: soft drop shadow, rounded face, top gloss.
+        /// Every glossy control (icon or text) is built here so they all look identical.
+        /// </summary>
+        static Button GlossyFace(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
+            Vector2 size, Color face, string label, int fontSize, Color? hoverColor = null)
         {
-            var face = faceColor ?? KidsButton;
             var gloss = Color.Lerp(face, Color.white, 0.45f);
 
             var shadow = Box(parent, name + "Shadow", Vector2.zero, size + new Vector2(10, 10),
                 new Color(0, 0, 0, 0.22f), true);
             AnchorCorner(shadow, anchor, anchoredPos + new Vector2(0, -5), size + new Vector2(10, 10));
 
-            var btn = Button(parent, name, Vector2.zero, size, face, "", 1, true);
+            var btn = Button(parent, name, Vector2.zero, size, face, label, fontSize, true);
+            if (hoverColor.HasValue)
+            {
+                // ColorBlock multiplies with Image.color; set Image.color to white and drive states via ColorBlock
+                // so any vivid hover color (sky blue, yellow, green, orange) renders cleanly even over dark charcoal.
+                var img = btn.GetComponent<Image>();
+                if (img != null)
+                    img.color = Color.white;
+                var c = btn.colors;
+                c.normalColor = face;
+                c.highlightedColor = hoverColor.Value;
+                c.selectedColor = hoverColor.Value;
+                c.pressedColor = Color.Lerp(hoverColor.Value, Color.black, 0.2f);
+                btn.colors = c;
+            }
             AnchorCorner(btn.GetComponent<RectTransform>(), anchor, anchoredPos, size);
             // Bright kids-style top gloss
             Box(btn.transform, "EdgeLight", new Vector2(0, size.y * 0.28f),
@@ -451,6 +472,39 @@ namespace TapTheFrog.UI
             Box(btn.transform, "Gloss", new Vector2(0, size.y * 0.16f),
                 new Vector2(size.x - 22, size.y * 0.24f),
                 new Color(gloss.r, gloss.g, gloss.b, 0.65f), true);
+            return btn;
+        }
+
+        /// <summary>Glossy button with a text glyph (e.g. "?" or "||") — same body as the icon buttons.</summary>
+        public static Button GlossyTextButton(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
+            Vector2 size, string text, int fontSize, Color? faceColor = null, Color? hoverColor = null)
+        {
+            var btn = GlossyFace(parent, name, anchor, anchoredPos, size, faceColor ?? KidsButton, text, fontSize,
+                hoverColor);
+            // Lift the label (and its outline/shadow siblings) above the gloss layers and center by glyph geometry.
+            var children = new System.Collections.Generic.List<Transform>();
+            foreach (Transform child in btn.transform)
+                children.Add(child);
+            foreach (var child in children)
+            {
+                if (!child.name.StartsWith("Label"))
+                    continue;
+                child.SetAsLastSibling();
+                var t = child.GetComponent<Text>();
+                if (t != null)
+                {
+                    t.alignment = TextAnchor.MiddleCenter;
+                    t.alignByGeometry = true;
+                    t.raycastTarget = false;
+                }
+            }
+            return btn;
+        }
+
+        public static Button GlossyIconButton(Transform parent, string name, Vector2 anchor, Vector2 anchoredPos,
+            Vector2 size, Sprite icon, Color iconColor, Color? faceColor = null, Color? hoverColor = null)
+        {
+            var btn = GlossyFace(parent, name, anchor, anchoredPos, size, faceColor ?? KidsButton, "", 1, hoverColor);
 
             var iconBox = Box(btn.transform, "Icon", Vector2.zero, size * 0.62f, Color.clear);
             var img = iconBox.GetComponent<Image>();

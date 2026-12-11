@@ -20,9 +20,10 @@ namespace TapTheFrog.Core
         void Awake()
         {
             Application.targetFrameRate = 60;
-            Screen.orientation = ScreenOrientation.LandscapeLeft;
-            Screen.autorotateToPortrait = false;
-            Screen.autorotateToPortraitUpsideDown = false;
+            // Allow all orientations (Android 16 large-screen / foldable behavior; matches manifest).
+            Screen.orientation = ScreenOrientation.AutoRotation;
+            Screen.autorotateToPortrait = true;
+            Screen.autorotateToPortraitUpsideDown = true;
             Screen.autorotateToLandscapeLeft = true;
             Screen.autorotateToLandscapeRight = true;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;

@@ -825,11 +825,24 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
                 _lifeSlots[i] = img;
             }
 
-            // Mute + Settings sit left of Help / Pause (top-right cluster).
-            var topY = -(16 + safe.w);
+            // Top-right HUD row: mute, settings, help, pause — one size, one spacing, one top line, one style.
+            const float hudBtn = 64f;
+            const float hudStep = hudBtn + 14f;
+            const int hudGlyphSize = 36;
+            var hudTopY = -(20 + safe.w);
+            var pauseX = -(28 + sides.y);
+            var helpX = pauseX - hudStep;
+            var settingsX = helpX - hudStep;
+            // Mute sits one step left of Settings (PlaceCompactCluster spaces them the same way).
+            // Distinct kid-friendly hover colors: sky blue, yellow, green, orange.
+            var hoverSky = new Color(0.24f, 0.72f, 1.00f);
+            var hoverYellow = new Color(1.00f, 0.82f, 0.16f);
+            var hoverGreen = new Color(0.30f, 0.82f, 0.36f);
+            var hoverOrange = new Color(1.00f, 0.56f, 0.16f);
             SettingsChrome.PlaceCompactCluster(parent, new Vector2(1, 1),
-                new Vector2(-(172 + sides.y), topY), 64f,
-                settingsFace: UiFactory.Charcoal, muteFace: UiFactory.SkyBlue);
+                new Vector2(settingsX, hudTopY), hudBtn,
+                settingsFace: UiFactory.Charcoal, muteFace: UiFactory.Charcoal,
+                muteHover: hoverSky, settingsHover: hoverYellow);
             var settingsHost = parent.GetComponent<SettingsOverlayHost>();
             if (settingsHost != null)
             {
@@ -845,19 +858,15 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
                 };
             }
 
-            var help = UiFactory.Button(parent, "Help", Vector2.zero, new Vector2(64, 64),
-                UiFactory.Charcoal, "?", 34);
-            UiFactory.AnchorCorner(help.GetComponent<RectTransform>(), new Vector2(1, 1),
-                new Vector2(-(100 + sides.y), -(20 + safe.w)),
-                new Vector2(64, 64));
+            var help = UiFactory.GlossyTextButton(parent, "Help", new Vector2(1, 1),
+                new Vector2(helpX, hudTopY), new Vector2(hudBtn, hudBtn), "?", hudGlyphSize,
+                UiFactory.Charcoal, hoverGreen);
             help.onClick.AddListener(ShowHelp);
             UiKeyboard.WireSubmit(help);
 
-            var pause = UiFactory.Button(parent, "Pause", Vector2.zero, new Vector2(64, 64),
-                UiFactory.Charcoal, "||", 28);
-            UiFactory.AnchorCorner(pause.GetComponent<RectTransform>(), new Vector2(1, 1),
-                new Vector2(-(28 + sides.y), -(20 + safe.w)),
-                new Vector2(64, 64));
+            var pause = UiFactory.GlossyTextButton(parent, "Pause", new Vector2(1, 1),
+                new Vector2(pauseX, hudTopY), new Vector2(hudBtn, hudBtn), "||", hudGlyphSize,
+                UiFactory.Charcoal, hoverOrange);
             pause.onClick.AddListener(() =>
             {
                 if (_finished)
@@ -1230,9 +1239,6 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             _resultRoot = new GameObject("Result");
             _resultRoot.transform.SetParent(_canvas.transform, false);
             var dim = UiFactory.Panel(_resultRoot.transform, "Dim", new Color(0, 0, 0, 0.55f));
-            var modalH = showRankCongrats ? 520f : 420f;
-            var modal = UiFactory.Box(dim, "Modal", Vector2.zero, new Vector2(640, modalH),
-                UiFactory.Cream);
 
             string title;
             if (gameOver || _diedFromLives)
@@ -1244,49 +1250,169 @@ namespace TapTheFrog.MiniGames.JumpTheFrog
             else
                 title = "Time's up!";
 
+            var popupSprite = UiFactory.JumpResultPopupSprite;
+            if (popupSprite != null)
+            {
+                const float popupW = 920f;
+                var aspect = popupSprite.rect.height / Mathf.Max(1f, popupSprite.rect.width);
+                var popupH = popupW * aspect;
+                var modal = UiFactory.Empty(dim, "Modal", Vector2.zero, new Vector2(popupW, popupH));
+                var bgImg = modal.gameObject.AddComponent<Image>();
+                bgImg.sprite = popupSprite;
+                bgImg.color = Color.white;
+                bgImg.preserveAspect = true;
+                bgImg.raycastTarget = false;
+
+                // Top golden ribbon title — centered horizontally & vertically inside the banner.
+                UiFactory.CartoonText(
+                    UiFactory.Box(modal, "Title", new Vector2(-12f, popupH * 0.428f), new Vector2(440, 74), Color.clear),
+                    "TitleText", title, 42, UiFactory.CartoonGreen, TextAnchor.MiddleCenter, outlinePx: 2f);
+
+                // Rank name + whether the player advanced to the next rank.
+                string rankLine;
+                if (showRankCongrats)
+                {
+                    var reachedTitle = progress.RankIndex > _runStartRank
+                        ? progress.RankTitle
+                        : progress.RankTitleAt(Mathf.Min(_runStartRank + 1, 9));
+                    rankLine = GameRulesOverlay.VisualRtl($"עלית לשלב הבא! {reachedTitle}");
+                }
+                else
+                {
+                    var curTitle = progress != null ? progress.RankTitleAt(_runStartRank) : "Rank 1";
+                    var starsLeft = progress != null
+                        ? Mathf.Max(1, ProgressService.XpPerRank - progress.RankStarsIntoCurrent)
+                        : ProgressService.XpPerRank;
+                    rankLine = GameRulesOverlay.VisualRtl($"{curTitle} • עוד {starsLeft} כוכבים לשלב הבא");
+                }
+
+                UiFactory.CartoonText(
+                    UiFactory.Box(modal, "RankInfo", new Vector2(0, popupH * 0.235f), new Vector2(680, 48), Color.clear),
+                    "RankInfoText", rankLine, 26, UiFactory.CartoonGreen, TextAnchor.MiddleCenter, outlinePx: 2f);
+
+                // Score + remaining lives.
+                var statsLine = GameRulesOverlay.VisualRtl(
+                    $"ניקוד: {(int)scoreOrTime}   •   חיים שנותרו: {_lives}/{MaxLives}");
+                UiFactory.CartoonText(
+                    UiFactory.Box(modal, "Stats", new Vector2(0, popupH * 0.145f), new Vector2(640, 46), Color.clear),
+                    "StatsText", statsLine, 28, UiFactory.CartoonGreen, TextAnchor.MiddleCenter, outlinePx: 2f);
+
+                // Frog progress feedback.
+                string feedback;
+                if (showRankCongrats)
+                    feedback = "הצפרדע שלך התקדמה לשלב חדש!";
+                else if (gameOver || _diedFromLives)
+                    feedback = "נגמרו החיים — נסו שוב ותגיעו רחוק יותר!";
+                else if (stars >= 3)
+                    feedback = "קפיצות אלופות! הצפרדע טסה קדימה!";
+                else if (stars >= 1)
+                    feedback = "התקדמות יפה! עוד קצת ותעלו שלב!";
+                else
+                    feedback = "כל הכבוד על הניסיון — נסו שוב!";
+
+                UiFactory.CartoonText(
+                    UiFactory.Box(modal, "Feedback", new Vector2(0, popupH * 0.060f), new Vector2(660, 44), Color.clear),
+                    "FeedbackText", GameRulesOverlay.VisualRtl(feedback), 24, UiFactory.CartoonGreen,
+                    TextAnchor.MiddleCenter, outlinePx: 2f);
+
+                // Five stars row (active golden + inactive stars, cleanly rendered on parchment).
+                var starRow = UiFactory.Box(modal, "Stars", new Vector2(0, -popupH * 0.080f),
+                    new Vector2(460, 82), Color.clear);
+                for (var i = 0; i < 5; i++)
+                {
+                    var s = UiFactory.Empty(starRow, $"S{i}", new Vector2((i - 2) * 80f, 0), new Vector2(68, 68));
+                    var img = s.gameObject.AddComponent<Image>();
+                    img.sprite = i < stars ? UiFactory.StarFilledSprite : UiFactory.StarEmptySprite;
+                    img.color = Color.white;
+                    img.preserveAspect = true;
+                    img.raycastTarget = false;
+                }
+
+                // Transparent hit areas over the baked blue (Retry) and gold (Back) buttons.
+                var btnY = -popupH * 0.260f;
+                var btnX = popupW * 0.146f;
+                var again = CreatePopupSlotButton(modal, "Again", new Vector2(-btnX, btnY),
+                    new Vector2(236f, 82f), "Retry", 32);
+                again.onClick.AddListener(() => GameFlow.Instance.RetryJumpTheFrog());
+
+                var back = CreatePopupSlotButton(modal, "Back", new Vector2(btnX, btnY),
+                    new Vector2(236f, 82f), "Back", 32);
+                back.onClick.AddListener(() => GameFlow.Instance.ShowCarousel());
+
+                UiKeyboard.WireSubmit(again, activateWhenUnfocused: true);
+                UiKeyboard.WireSubmit(back);
+                UiKeyboard.FocusSelectable(again);
+                return;
+            }
+
+            // Fallback modal if jump_result_popup.png is missing.
+            var modalH = showRankCongrats ? 520f : 420f;
+            var fallback = UiFactory.Box(dim, "Modal", Vector2.zero, new Vector2(640, modalH),
+                UiFactory.Cream);
+
             var titleY = showRankCongrats ? 180f : 140f;
-            UiFactory.Text(UiFactory.Box(modal, "Title", new Vector2(0, titleY), new Vector2(560, 60), Color.clear),
-                "TitleText", title, 44, UiFactory.Salmon, TextAnchor.MiddleCenter, true);
+            UiFactory.CartoonText(
+                UiFactory.Box(fallback, "Title", new Vector2(0, titleY), new Vector2(560, 60), Color.clear),
+                "TitleText", title, 44, UiFactory.CartoonGreen, TextAnchor.MiddleCenter, outlinePx: 2f);
 
             if (showRankCongrats)
             {
                 var reachedTitle = progress.RankIndex > _runStartRank
                     ? progress.RankTitle
                     : progress.RankTitleAt(Mathf.Min(_runStartRank + 1, 9));
-                UiFactory.Text(
-                    UiFactory.Box(modal, "RankUp", new Vector2(0, 118), new Vector2(580, 50), Color.clear),
+                UiFactory.CartoonText(
+                    UiFactory.Box(fallback, "RankUp", new Vector2(0, 118), new Vector2(580, 50), Color.clear),
                     "RankUpText",
                     GameRulesOverlay.VisualRtl($"הגעת לשלב {reachedTitle}"),
-                    30, UiFactory.Charcoal, TextAnchor.MiddleCenter, true);
+                    30, UiFactory.CartoonGreen, TextAnchor.MiddleCenter, outlinePx: 2f);
             }
 
             var scoreY = showRankCongrats ? 58f : 70f;
-            UiFactory.Text(UiFactory.Box(modal, "Score", new Vector2(0, scoreY), new Vector2(420, 40), Color.clear),
-                "ScoreText", GameRulesOverlay.VisualRtl($"ניקוד: {(int)scoreOrTime}"), 32, UiFactory.Charcoal,
-                TextAnchor.MiddleCenter, true);
+            UiFactory.CartoonText(
+                UiFactory.Box(fallback, "Score", new Vector2(0, scoreY), new Vector2(420, 40), Color.clear),
+                "ScoreText", GameRulesOverlay.VisualRtl($"ניקוד: {(int)scoreOrTime}"), 32, UiFactory.CartoonGreen,
+                TextAnchor.MiddleCenter, outlinePx: 2f);
 
             var starsY = showRankCongrats ? -10f : 0f;
-            var starRow = UiFactory.Box(modal, "Stars", new Vector2(0, starsY), new Vector2(360, 50), Color.clear);
+            var starRowFb = UiFactory.Box(fallback, "Stars", new Vector2(0, starsY), new Vector2(360, 50), Color.clear);
             for (var i = 0; i < 5; i++)
             {
-                var s = UiFactory.Empty(starRow, $"S{i}", new Vector2((i - 2) * 55, 0), new Vector2(48, 48));
+                var s = UiFactory.Empty(starRowFb, $"S{i}", new Vector2((i - 2) * 55, 0), new Vector2(48, 48));
                 var img = s.gameObject.AddComponent<Image>();
                 img.sprite = i < stars ? UiFactory.StarFilledSprite : UiFactory.StarEmptySprite;
                 img.color = Color.white;
                 img.preserveAspect = true;
             }
 
-            var btnY = showRankCongrats ? -160f : -140f;
-            var again = UiFactory.Button(modal, "Again", new Vector2(-140, btnY), new Vector2(220, 70),
+            var fbBtnY = showRankCongrats ? -160f : -140f;
+            var againFb = UiFactory.Button(fallback, "Again", new Vector2(-140, fbBtnY), new Vector2(220, 70),
                 UiFactory.SkyBlue, "Retry", 30);
-            again.onClick.AddListener(() => GameFlow.Instance.RetryJumpTheFrog());
+            againFb.onClick.AddListener(() => GameFlow.Instance.RetryJumpTheFrog());
 
-            var back = UiFactory.Button(modal, "Back", new Vector2(140, btnY), new Vector2(220, 70),
+            var backFb = UiFactory.Button(fallback, "Back", new Vector2(140, fbBtnY), new Vector2(220, 70),
                 UiFactory.Charcoal, "Back", 30);
-            back.onClick.AddListener(() => GameFlow.Instance.ShowCarousel());
-            UiKeyboard.WireSubmit(again, activateWhenUnfocused: true);
-            UiKeyboard.WireSubmit(back);
-            UiKeyboard.FocusSelectable(again);
+            backFb.onClick.AddListener(() => GameFlow.Instance.ShowCarousel());
+            UiKeyboard.WireSubmit(againFb, activateWhenUnfocused: true);
+            UiKeyboard.WireSubmit(backFb);
+            UiKeyboard.FocusSelectable(againFb);
+        }
+
+        static Button CreatePopupSlotButton(Transform parent, string name, Vector2 pos, Vector2 size,
+            string label, int fontSize)
+        {
+            var rt = UiFactory.Box(parent, name, pos, size, Color.white, true);
+            var img = rt.GetComponent<Image>();
+            img.color = Color.white;
+            var btn = rt.gameObject.AddComponent<Button>();
+            var c = btn.colors;
+            c.normalColor = new Color(1f, 1f, 1f, 0f);
+            c.highlightedColor = new Color(1f, 1f, 1f, 0.22f);
+            c.selectedColor = new Color(1f, 1f, 1f, 0.22f);
+            c.pressedColor = new Color(0f, 0f, 0f, 0.18f);
+            btn.colors = c;
+            UiFactory.CartoonText(rt, "Label", label, fontSize, UiFactory.CartoonGreen,
+                TextAnchor.MiddleCenter, outlinePx: 2f, hardShadow: false);
+            return btn;
         }
     }
 }

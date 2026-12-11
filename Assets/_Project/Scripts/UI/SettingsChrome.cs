@@ -43,18 +43,19 @@ namespace TapTheFrog.UI
         /// </summary>
         public static void PlaceCompactCluster(Transform parent, Vector2 anchor,
             Vector2 settingsAnchoredPos, float buttonSize = CompactButtonSize,
-            Color? settingsFace = null, Color? muteFace = null)
+            Color? settingsFace = null, Color? muteFace = null,
+            Color? muteHover = null, Color? settingsHover = null)
         {
             var host = EnsureHost(parent);
             var size = new Vector2(buttonSize, buttonSize);
             var mutePos = settingsAnchoredPos + new Vector2(-(buttonSize + Gap), 0f);
 
             var mute = UiFactory.GlossyIconButton(parent, "MusicMute", anchor, mutePos, size,
-                CurrentMuteIcon(), Color.white, muteFace ?? UiFactory.KidsButton);
+                CurrentMuteIcon(), Color.white, muteFace ?? UiFactory.KidsButton, muteHover);
             WireMuteButton(mute);
 
             var settings = UiFactory.GlossyIconButton(parent, "Settings", anchor, settingsAnchoredPos, size,
-                UiFactory.GearIconSprite, Color.white, settingsFace ?? UiFactory.KidsButtonAlt);
+                UiFactory.GearIconSprite, Color.white, settingsFace ?? UiFactory.KidsButtonAlt, settingsHover);
             settings.onClick.AddListener(() =>
             {
                 GameServices.Instance.Audio.PlayClick();
